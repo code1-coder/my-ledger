@@ -2,7 +2,7 @@ package com.example.homework.data.local;
 
 import android.provider.BaseColumns;
 
-/** Defines the SQLite table and column names used by the ledger. */
+/** 集中定义流水 SQLite 表名和列名，供数据库辅助类与仓库实现共同使用。 */
 public final class LedgerContract {
 
     private LedgerContract() {

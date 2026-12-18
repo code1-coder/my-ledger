@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.homework.databinding.FragmentLedgerBinding;
 
-/** Screen shell for the date-grouped ledger and month summary. */
+/** 记账首页 Fragment，负责列表展示；流水查询后续应经领域仓库接入。 */
 public class LedgerFragment extends Fragment {
 
     private FragmentLedgerBinding binding;
@@ -24,6 +24,7 @@ public class LedgerFragment extends Fragment {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         binding = FragmentLedgerBinding.inflate(inflater, container, false);
+        // 当前仅配置列表和空状态，接入数据时由仓库查询并将结果交给适配器。
         binding.ledgerList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.ledgerList.setAdapter(new LedgerEntryAdapter());
         showEmptyState();

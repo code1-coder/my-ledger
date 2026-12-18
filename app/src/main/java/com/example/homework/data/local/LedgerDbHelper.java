@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import com.example.homework.data.local.LedgerContract.Entry;
 
-/** Creates the local ledger schema. Database queries will live in the repository. */
+/** 初始化本地 SQLite 表结构；后续数据层仓库应通过此类获取数据库并执行查询与写入。 */
 public class LedgerDbHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "personal_ledger.db";

@@ -6,7 +6,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.homework.databinding.ActivityMonthlyReportBinding;
 
-/** Screen shell for monthly totals and category summaries. */
+/** 月度报表页面入口；后续汇总数据应经领域仓库从数据层获取。 */
 public class MonthlyReportActivity extends AppCompatActivity {
 
     private ActivityMonthlyReportBinding binding;

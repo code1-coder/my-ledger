@@ -1,6 +1,6 @@
 package com.example.homework.model;
 
-/** Immutable monthly totals returned by the data layer. Amounts use whole cents. */
+/** 数据层返回的月度收支汇总，金额以整数分表示。 */
 public final class MonthlySummary {
 
     private final long incomeCents;

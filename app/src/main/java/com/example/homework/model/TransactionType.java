@@ -1,6 +1,6 @@
 package com.example.homework.model;
 
-/** The direction of money represented by a ledger entry. */
+/** 流水的收支方向。 */
 public enum TransactionType {
     INCOME,
     EXPENSE

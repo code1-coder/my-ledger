@@ -12,7 +12,7 @@ import com.example.homework.model.LedgerEntry;
 import java.util.Collections;
 import java.util.List;
 
-/** RecyclerView adapter shell. Entry binding and diff updates are added with CRUD. */
+/** 流水列表适配器，数据由首页查询后传入，后续 CRUD 在此接入行绑定与列表更新。 */
 public class LedgerEntryAdapter
         extends RecyclerView.Adapter<LedgerEntryAdapter.EntryViewHolder> {
 
@@ -28,7 +28,7 @@ public class LedgerEntryAdapter
 
     @Override
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
-        // TODO: Bind the selected entry when ledger queries are implemented.
+        // TODO：接通流水查询后，将当前位置的记录绑定到行视图。
     }
 
     @Override

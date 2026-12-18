@@ -1,6 +1,6 @@
 package com.example.homework.model;
 
-/** A displayable category belonging to a single transaction type. */
+/** 记账类别及其所属的单一收支类型。 */
 public final class LedgerCategory {
 
     private final String id;

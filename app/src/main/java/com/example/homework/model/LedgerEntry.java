@@ -1,6 +1,6 @@
 package com.example.homework.model;
 
-/** Immutable in-memory representation of one ledger row. Amounts use whole cents. */
+/** 单条流水的不可变内存模型，金额以整数分表示。 */
 public final class LedgerEntry {
 
     private final long id;

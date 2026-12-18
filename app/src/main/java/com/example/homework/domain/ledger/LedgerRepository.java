@@ -5,7 +5,7 @@ import com.example.homework.model.MonthlySummary;
 
 import java.util.List;
 
-/** Defines ledger operations without binding screens to a storage implementation. */
+/** 定义页面使用的记账操作；后续数据层应实现此接口以隔离界面与 SQLite。 */
 public interface LedgerRepository {
 
     List<LedgerEntry> getEntries(LedgerFilter filter);

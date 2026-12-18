@@ -1,6 +1,6 @@
 package com.example.homework.domain.ledger;
 
-/** Optional filters for a ledger list query. A null field means no constraint. */
+/** 流水列表查询条件；字段为 null 时表示不按该字段筛选。 */
 public final class LedgerFilter {
 
     private final String month;
