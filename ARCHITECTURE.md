@@ -23,6 +23,8 @@
 | `model` | 跨页面和数据层共用的类型 |
 | `res/layout/fragment_ledger.xml` | 结余、筛选、流水列表和空状态 |
 | `res/layout/item_ledger_entry.xml` | 单条流水外观 |
+| `res/values/strings.xml` | 首页标题、摘要、筛选和空状态文案 |
+| `res/values/styles.xml` | 首页类别筛选 Chip 的最小触控尺寸 |
 | `res/layout/activity_entry_form.xml` | 表单页面入口 |
 | `res/layout/activity_monthly_report.xml` | 月报页面入口 |
 
@@ -30,7 +32,7 @@
 
 SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。按日期建立索引。
 
-页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水列表已接入 RecyclerView、LayoutManager 和空状态入口，列表数据绑定待接 CRUD 功能时实现。表单与月报 Activity 当前为空页面壳。
+页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成静态信息层级，包含月份导航、本月摘要、类别筛选、独立滚动的 RecyclerView 区域和空状态入口。列表数据绑定待接 CRUD 功能时实现。表单与月报 Activity 当前为空页面壳。
 
 ## 建议后续实施顺序
 
