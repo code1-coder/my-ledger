@@ -1,12 +1,53 @@
-# homework
+# 个人记账本
 
-这是一个基于 Java 和 XML 布局的 Android 项目。应用模块位于 `app/`，最低支持 Android 7.0（API 24）。
+基于 Java、XML 和 Android SQLite 的记账本项目。目前为「流水优先」项目骨架，预留收支记录、日期与类别筛选、月度统计及页面间传值的结构。
 
-## 本地开发
+## 运行环境
 
-使用 Android Studio 打开项目根目录，选择 JDK 17 作为 Gradle JDK，并通过 SDK Manager 安装 Android SDK Platform 34。Gradle 同步后，在模拟器或真机上运行 `app`。
+- Android Studio
+- JDK 17
+- Android SDK Platform 34
+- 最低支持 Android 7.0（API 24）
 
-也可以在已配置 JDK 和 Android SDK 的终端中构建 Debug APK。
+使用 Android Studio 打开项目根目录并等待 Gradle 同步。通过 Android Studio 选择模拟器或连接设备运行 `app`。
 
-- Windows PowerShell：`./gradlew.bat assembleDebug`
-- macOS 或 Linux：`./gradlew assembleDebug`
+命令行 Debug 构建：
+
+```powershell
+./gradlew.bat assembleDebug
+```
+
+macOS 或 Linux 使用 `./gradlew assembleDebug`。
+
+## 当前项目结构
+
+```text
+app/src/main/java/com/example/homework/
+├── data/local/       SQLite 表名和数据库初始化
+├── domain/ledger/    查询条件与仓库接口
+├── model/            流水、类别、收支类型与月度汇总
+├── ui/ledger/        首页和 RecyclerView 骨架
+├── ui/entry/         新增与编辑页面入口
+└── ui/report/        月度统计页面入口
+
+app/src/main/res/layout/
+├── activity_main.xml
+├── activity_entry_form.xml
+├── activity_monthly_report.xml
+├── fragment_ledger.xml
+└── item_ledger_entry.xml
+```
+
+更多边界说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+## 当前进度
+
+- 已选择流水优先首页，建立首页 Fragment、RecyclerView 适配器和空状态布局。
+- 建立新增 / 编辑 Activity、月度统计 Activity 的空页面入口。
+- 建立金额以整数分存储的流水模型、类别模型和月度汇总模型。
+- 建立 SQLite `ledger_entries` 表结构、日期索引及仓库接口。
+- 启用 View Binding 并添加 RecyclerView 依赖。
+
+## 尚未实现
+
+新增、编辑、删除、Intent 参数和结果、日期与类别查询筛选、月度求和、分类汇总、列表数据绑定及数据库升级迁移。当前页面显示空状态，不包含可操作的记账业务。
