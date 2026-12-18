@@ -4,19 +4,42 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.homework.databinding.ItemLedgerEntryBinding;
 import com.example.homework.model.LedgerEntry;
+import com.example.homework.model.TransactionType;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** 流水列表适配器，数据由首页查询后传入，后续 CRUD 在此接入行绑定与列表更新。 */
+/** 流水列表适配器，只负责绑定记录并将稳定 ID 的点击事件交给页面。 */
 public class LedgerEntryAdapter
         extends RecyclerView.Adapter<LedgerEntryAdapter.EntryViewHolder> {
 
-    private List<LedgerEntry> entries = Collections.emptyList();
+    public interface OnEntryClickListener {
+        void onEntryClick(long entryId);
+    }
+
+    private final OnEntryClickListener clickListener;
+    private List<LedgerEntry> entries = new ArrayList<>();
+
+    public LedgerEntryAdapter(OnEntryClickListener clickListener) {
+        this.clickListener = clickListener;
+        setHasStableIds(true);
+    }
+
+    /** 在主线程提交查询结果，让 DiffUtil 根据稳定 ID 更新可见行。 */
+    public void submitList(List<LedgerEntry> newEntries) {
+        List<LedgerEntry> replacement = newEntries == null
+                ? new ArrayList<LedgerEntry>() : new ArrayList<>(newEntries);
+        List<LedgerEntry> oldEntries = entries;
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new EntryDiffCallback(oldEntries, replacement));
+        entries = replacement;
+        diffResult.dispatchUpdatesTo(this);
+    }
 
     @NonNull
     @Override
@@ -28,7 +51,13 @@ public class LedgerEntryAdapter
 
     @Override
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
-        // TODO：接通流水查询后，将当前位置的记录绑定到行视图。
+        LedgerEntry entry = entries.get(position);
+        holder.binding.dateLabel.setText(entry.getEntryDate());
+        holder.binding.categoryLabel.setText(entry.getCategory());
+        holder.binding.noteLabel.setText(entry.getNote() == null || entry.getNote().trim().isEmpty()
+                ? "" : entry.getNote());
+        holder.binding.amountLabel.setText(formatAmount(entry));
+        holder.binding.getRoot().setOnClickListener(view -> clickListener.onEntryClick(entry.getId()));
     }
 
     @Override
@@ -36,10 +65,65 @@ public class LedgerEntryAdapter
         return entries.size();
     }
 
+    @Override
+    public long getItemId(int position) {
+        return entries.get(position).getId();
+    }
+
+    private static String formatAmount(LedgerEntry entry) {
+        long yuan = entry.getAmountCents() / 100;
+        long cents = entry.getAmountCents() % 100;
+        String sign = entry.getType() == TransactionType.INCOME ? "+" : "-";
+        return String.format(Locale.US, "%s¥%d.%02d", sign, yuan, cents);
+    }
+
     public static final class EntryViewHolder extends RecyclerView.ViewHolder {
+
+        private final ItemLedgerEntryBinding binding;
 
         EntryViewHolder(ItemLedgerEntryBinding binding) {
             super(binding.getRoot());
+            this.binding = binding;
+        }
+    }
+
+    private static final class EntryDiffCallback extends DiffUtil.Callback {
+        private final List<LedgerEntry> oldEntries;
+        private final List<LedgerEntry> newEntries;
+
+        private EntryDiffCallback(List<LedgerEntry> oldEntries, List<LedgerEntry> newEntries) {
+            this.oldEntries = oldEntries;
+            this.newEntries = newEntries;
+        }
+
+        @Override
+        public int getOldListSize() {
+            return oldEntries.size();
+        }
+
+        @Override
+        public int getNewListSize() {
+            return newEntries.size();
+        }
+
+        @Override
+        public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+            return oldEntries.get(oldItemPosition).getId() == newEntries.get(newItemPosition).getId();
+        }
+
+        @Override
+        public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+            LedgerEntry oldEntry = oldEntries.get(oldItemPosition);
+            LedgerEntry newEntry = newEntries.get(newItemPosition);
+            return oldEntry.getType() == newEntry.getType()
+                    && oldEntry.getAmountCents() == newEntry.getAmountCents()
+                    && same(oldEntry.getCategory(), newEntry.getCategory())
+                    && same(oldEntry.getEntryDate(), newEntry.getEntryDate())
+                    && same(oldEntry.getNote(), newEntry.getNote());
+        }
+
+        private static boolean same(String first, String second) {
+            return first == null ? second == null : first.equals(second);
         }
     }
 }

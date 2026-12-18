@@ -103,6 +103,24 @@ public class SqliteLedgerRepositoryInstrumentedTest {
         assertEquals(0, empty.getBalanceCents());
     }
 
+    @Test
+    public void usesExclusiveNextMonthBoundaryAcrossYear() {
+        long decemberId = repository.insertEntry(
+                entry(TransactionType.EXPENSE, 100, "food", "2025-12-31"));
+        long januaryId = repository.insertEntry(
+                entry(TransactionType.EXPENSE, 200, "food", "2026-01-01"));
+
+        List<LedgerEntry> december = repository.getEntries(
+                new LedgerFilter("2025-12", null, null));
+        assertEquals(1, december.size());
+        assertEquals(decemberId, december.get(0).getId());
+
+        List<LedgerEntry> january = repository.getEntries(
+                new LedgerFilter("2026-01", null, null));
+        assertEquals(1, january.size());
+        assertEquals(januaryId, january.get(0).getId());
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsInvalidEntryBeforeWriting() {
         repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE, 0,
