@@ -32,7 +32,7 @@
 
 SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。按日期建立索引。
 
-页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成静态信息层级，包含月份导航、本月摘要、类别筛选、独立滚动的 RecyclerView 区域和空状态入口。列表数据绑定待接 CRUD 功能时实现。表单与月报 Activity 当前为空页面壳。
+页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成静态信息层级，包含月份导航、本月摘要、类别筛选、独立滚动的 RecyclerView 区域和空状态入口。数据库已固定 `ledger_entries` 表的 type/amount CHECK 约束和 entry_date 索引，并提供不会删除既有数据的版本升级入口。列表数据绑定和仓库 CRUD 待后续阶段实现。表单与月报 Activity 当前为空页面壳。
 
 ## 建议后续实施顺序
 
