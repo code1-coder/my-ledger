@@ -9,7 +9,7 @@
 - `ui` 放页面、列表适配器与交互。`MainActivity` 承载 `LedgerFragment`，`EntryFormActivity` 作为新增和编辑入口，`MonthlyReportActivity` 承载月报。LedgerFragment 在后台线程查询当月流水并在主线程更新视图，Adapter 仅绑定记录和回调稳定 ID。
 - `domain.ledger` 定义查询条件和 `LedgerRepository` 接口。界面可依赖接口，不需要知道 SQLite 游标和 SQL。
 - `data.local` 保存数据库、表名常量和 SqliteLedgerRepository。仓库负责明确列投影、selectionArgs、Cursor 关闭、模型映射及增改删和月度聚合。
-- `model` 保存流水、类别、收支类型和月度汇总模型。金额统一使用分。
+- `model` 保存流水、类别、收支类型、月度汇总与支出构成模型。金额统一使用分。
 
 ## 包与界面文件
 
@@ -17,7 +17,7 @@
 |---|---|
 | `ui/ledger` | 首页、流水列表和 RecyclerView 适配器 |
 | `ui/entry` | 新增与编辑记录 |
-| `ui/report` | 月度统计 |
+| `ui/report` | 选择月份、加载月报及展示收支和支出构成 |
 | `domain/ledger` | 查询筛选与存储接口 |
 | `data/local` | SQLite 表定义和数据库版本 |
 | `model` | 跨页面和数据层共用的类型 |
@@ -26,7 +26,8 @@
 | `res/values/strings.xml` | 首页标题、摘要、筛选和空状态文案 |
 | `res/values/styles.xml` | 首页类别筛选 Chip 的最小触控尺寸 |
 | `res/layout/activity_entry_form.xml` | 新增及编辑共用表单，编辑时提供删除入口 |
-| `res/layout/activity_monthly_report.xml` | 月报页面入口 |
+| `res/layout/activity_monthly_report.xml` | 月份导航、收支对比、支出构成和加载状态 |
+| `res/layout/item_expense_category.xml` | 支出类别名称、小计、占比和横条 |
 
 ## 数据约定
 
@@ -40,7 +41,13 @@ SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型�
 
 `LedgerFragment` 保存月份、日期和类别 ID，重建时恢复选项。月份箭头清除日期并保留类别，选中异月日期会同步月份。类别 Chip 的 tag 使用 SQLite 存储的稳定类别 ID，从「记一笔」进入时通过 `EXTRA_ENTRY_DATE` 预填已选日期。
 
-## 建议后续实施顺序
+## 月报查询与刷新
 
-1. 实现月报页面和支出分类统计。
-2. 补足生命周期与迁移验收，完成端到端设备验证。
+首页通过显式 Intent 的 `EXTRA_MONTH` 将当前月份传给 `MonthlyReportActivity`。月报每次打开或切换月份都在后台调用 `LedgerRepository.getMonthlyReport(month)`，页面重建后按之前浏览的月份重查。月份切换会略过之前月份的异步结果。
+
+仓库复用首页摘要的月初含、下月月初不含的范围。单次 SQL 将当月收入聚合为一行，并按稳定类别 ID 聚合支出。仓库以分类小计累加得到总支出，再以收入减支出得到结余。分类按小计降序排列，小计相同按类别 ID 排列。共用的金额格式保留两位小数和负号，分类占比以整月支出为分母，零支出时展示空态。
+
+## 后续实施顺序
+
+1. 补足生命周期、错误恢复和迁移验收。
+2. 完成端到端设备验证。

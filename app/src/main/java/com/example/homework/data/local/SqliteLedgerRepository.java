@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.domain.ledger.LedgerRepository;
 import com.example.homework.model.LedgerEntry;
+import com.example.homework.model.MonthlyReport;
 import com.example.homework.model.MonthlySummary;
 import com.example.homework.model.TransactionType;
 
@@ -37,6 +38,8 @@ public final class SqliteLedgerRepository implements LedgerRepository {
 
     private static final String DATE_FORMAT = "yyyy-MM-dd";
     private static final String MONTH_FORMAT = "yyyy-MM";
+    private static final String MONTH_SELECTION = LedgerContract.Entry.COLUMN_ENTRY_DATE + " >= ? AND "
+            + LedgerContract.Entry.COLUMN_ENTRY_DATE + " < ?";
 
     private final LedgerDbHelper dbHelper;
 
@@ -107,15 +110,13 @@ public final class SqliteLedgerRepository implements LedgerRepository {
     @Override
     public MonthlySummary getMonthlySummary(String month) {
         DateRange monthRange = monthRange(month);
-        String selection = LedgerContract.Entry.COLUMN_ENTRY_DATE + " >= ? AND "
-                + LedgerContract.Entry.COLUMN_ENTRY_DATE + " < ?";
         String sql = "SELECT "
                 + "SUM(CASE WHEN " + LedgerContract.Entry.COLUMN_TYPE + " = ? THEN "
                 + LedgerContract.Entry.COLUMN_AMOUNT_CENTS + " ELSE 0 END), "
                 + "SUM(CASE WHEN " + LedgerContract.Entry.COLUMN_TYPE + " = ? THEN "
                 + LedgerContract.Entry.COLUMN_AMOUNT_CENTS + " ELSE 0 END) "
                 + "FROM " + LedgerContract.Entry.TABLE_NAME
-                + " WHERE " + selection;
+                + " WHERE " + MONTH_SELECTION;
         String[] queryArgs = {"income", "expense", monthRange.startDate, monthRange.endDate};
 
         SQLiteDatabase database = dbHelper.getReadableDatabase();
@@ -127,6 +128,38 @@ public final class SqliteLedgerRepository implements LedgerRepository {
             long expenseCents = cursor.isNull(1) ? 0 : cursor.getLong(1);
             return new MonthlySummary(incomeCents, expenseCents, incomeCents - expenseCents);
         }
+    }
+
+    @Override
+    public MonthlyReport getMonthlyReport(String month) {
+        DateRange range = monthRange(month);
+        // 将收入聚合为一行，将支出按类别聚合。一次查询可让总额和分类来自同一批数据。
+        String sql = "SELECT " + LedgerContract.Entry.COLUMN_TYPE
+                + ", CASE WHEN " + LedgerContract.Entry.COLUMN_TYPE + " = ? THEN "
+                + LedgerContract.Entry.COLUMN_CATEGORY + " END AS category_id"
+                + ", SUM(" + LedgerContract.Entry.COLUMN_AMOUNT_CENTS + ") AS total_cents"
+                + " FROM " + LedgerContract.Entry.TABLE_NAME
+                + " WHERE " + MONTH_SELECTION
+                + " GROUP BY " + LedgerContract.Entry.COLUMN_TYPE + ", category_id"
+                + " ORDER BY total_cents DESC, category_id ASC";
+        String[] args = {"expense", range.startDate, range.endDate};
+
+        long incomeCents = 0;
+        long expenseCents = 0;
+        List<MonthlyReport.ExpenseCategory> categories = new ArrayList<>();
+        try (Cursor cursor = dbHelper.getReadableDatabase().rawQuery(sql, args)) {
+            while (cursor.moveToNext()) {
+                long amountCents = cursor.getLong(2);
+                if ("income".equals(cursor.getString(0))) {
+                    incomeCents = amountCents;
+                } else {
+                    expenseCents = Math.addExact(expenseCents, amountCents);
+                    categories.add(new MonthlyReport.ExpenseCategory(cursor.getString(1), amountCents));
+                }
+            }
+        }
+        MonthlySummary summary = new MonthlySummary(incomeCents, expenseCents, incomeCents - expenseCents);
+        return new MonthlyReport(summary, categories);
     }
 
     @Nullable

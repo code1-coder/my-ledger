@@ -25,9 +25,11 @@ import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.domain.ledger.LedgerRepository;
 import com.example.homework.model.LedgerEntry;
 import com.example.homework.model.MonthlySummary;
+import com.example.homework.ui.LedgerDisplay;
+import com.example.homework.ui.LedgerMonth;
 import com.example.homework.ui.entry.EntryFormActivity;
+import com.example.homework.ui.report.MonthlyReportActivity;
 
-import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
@@ -58,8 +60,9 @@ public class LedgerFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        currentMonth = currentMonth(savedInstanceState);
+        currentMonth = LedgerMonth.current();
         if (savedInstanceState != null) {
+            currentMonth = savedInstanceState.getString(STATE_MONTH, currentMonth);
             selectedDate = savedInstanceState.getString(STATE_DATE);
             selectedCategory = savedInstanceState.getString(STATE_CATEGORY);
         }
@@ -106,6 +109,9 @@ public class LedgerFragment extends Fragment {
             loadEntries();
         });
         binding.addEntryButton.setOnClickListener(view -> openAddEntry());
+        binding.openReportButton.setOnClickListener(view -> startActivity(
+                new Intent(requireContext(), MonthlyReportActivity.class)
+                        .putExtra(MonthlyReportActivity.EXTRA_MONTH, currentMonth)));
         return binding.getRoot();
     }
 
@@ -229,16 +235,11 @@ public class LedgerFragment extends Fragment {
     }
 
     private void applySummary(MonthlySummary summary) {
-        binding.balanceAmount.setText(formatCurrency(summary.getBalanceCents()));
+        binding.balanceAmount.setText(LedgerDisplay.currency(requireContext(), summary.getBalanceCents()));
         binding.incomeAmount.setText(getString(R.string.ledger_income_amount,
-                formatCurrency(summary.getIncomeCents())));
+                LedgerDisplay.currency(requireContext(), summary.getIncomeCents())));
         binding.expenseAmount.setText(getString(R.string.ledger_expense_amount,
-                formatCurrency(summary.getExpenseCents())));
-    }
-
-    private String formatCurrency(long amountCents) {
-        return getString(R.string.ledger_currency_amount,
-                BigDecimal.valueOf(amountCents, 2).toPlainString());
+                LedgerDisplay.currency(requireContext(), summary.getExpenseCents())));
     }
 
     private void showEmptyState() {
@@ -256,12 +257,7 @@ public class LedgerFragment extends Fragment {
     }
 
     private void changeMonth(int offset) {
-        Calendar calendar = Calendar.getInstance(Locale.US);
-        calendar.set(Calendar.DAY_OF_MONTH, 1);
-        calendar.set(Calendar.YEAR, Integer.parseInt(currentMonth.substring(0, 4)));
-        calendar.set(Calendar.MONTH, Integer.parseInt(currentMonth.substring(5, 7)) - 1);
-        calendar.add(Calendar.MONTH, offset);
-        currentMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(calendar.getTime());
+        currentMonth = LedgerMonth.shift(currentMonth, offset);
         selectedDate = null;
         renderDateFilter();
         loadEntries();
@@ -307,13 +303,6 @@ public class LedgerFragment extends Fragment {
     private static String today() {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US)
                 .format(Calendar.getInstance().getTime());
-    }
-
-    private static String currentMonth(Bundle savedInstanceState) {
-        if (savedInstanceState != null && savedInstanceState.getString(STATE_MONTH) != null) {
-            return savedInstanceState.getString(STATE_MONTH);
-        }
-        return new SimpleDateFormat("yyyy-MM", Locale.US).format(Calendar.getInstance().getTime());
     }
 
     private void checkCategoryChip() {

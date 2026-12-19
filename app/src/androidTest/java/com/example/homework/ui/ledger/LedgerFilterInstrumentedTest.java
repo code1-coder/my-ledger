@@ -28,16 +28,68 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class LedgerFilterInstrumentedTest {
+
+    @Test
+    public void opensWholeMonthReportFromFilteredLedgerAndRefreshesAfterDeletion() {
+        Context context = ApplicationProvider.getApplicationContext();
+        SqliteLedgerRepository repository = new SqliteLedgerRepository(context);
+        long[] ids = new long[3];
+        try {
+            ids[0] = repository.insertEntry(new LedgerEntry(0, TransactionType.INCOME,
+                    230000, "salary", "2036-06-01", null));
+            ids[1] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    1850, "food", "2036-06-18", "月报午餐"));
+            ids[2] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    8450, "transport", "2036-06-30", null));
+
+            try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                selectDate(2036, 6, 18);
+                onView(withId(R.id.food_category_chip)).perform(click());
+                awaitLedger(scenario, "¥2197.00", ids[1]);
+
+                onView(withId(R.id.open_report_button)).perform(click());
+                assertReport("2036-06", "¥2197.00", "¥2300.00", "¥103.00");
+                onView(allOf(withId(R.id.expense_category_detail), withText("¥84.50 · 82%")))
+                        .perform(scrollTo()).check(matches(isDisplayed()));
+                onView(allOf(withId(R.id.expense_category_detail), withText("¥18.50 · 18%")))
+                        .perform(scrollTo()).check(matches(isDisplayed()));
+
+                onView(withId(R.id.report_next_month_button)).perform(scrollTo(), click());
+                assertReport("2036-07", "¥0.00", "¥0.00", "¥0.00");
+                onView(withId(R.id.report_no_expenses)).perform(scrollTo()).check(matches(isDisplayed()));
+                onView(withId(R.id.report_back_button)).perform(scrollTo(), click());
+                awaitLedger(scenario, "¥2197.00", ids[1]);
+
+                onView(withText("月报午餐")).perform(click());
+                awaitVisibleText(R.id.amount_input, "18.50");
+                onView(withId(R.id.delete_entry_button)).perform(scrollTo(), click());
+                onView(withId(android.R.id.button1)).perform(click());
+                awaitLedger(scenario, "¥2215.50");
+
+                onView(withId(R.id.open_report_button)).perform(click());
+                assertReport("2036-06", "¥2215.50", "¥2300.00", "¥84.50");
+                onView(allOf(withId(R.id.expense_category_detail), withText("¥84.50 · 100%")))
+                        .perform(scrollTo()).check(matches(isDisplayed()));
+            }
+        } finally {
+            for (long id : ids) {
+                repository.deleteEntry(id);
+            }
+            repository.close();
+        }
+    }
 
     @Test
     public void restoresCombinedFiltersAndResetsEachConditionIndependently() {
@@ -120,6 +172,41 @@ public class LedgerFilterInstrumentedTest {
             }
         });
         onView(withId(android.R.id.button1)).perform(click());
+    }
+
+    private static void assertReport(String month, String balance, String income, String expense) {
+        Context context = ApplicationProvider.getApplicationContext();
+        onView(withId(R.id.report_month_label)).check(matches(withText(month)));
+        awaitVisibleText(R.id.report_balance_amount, balance);
+        onView(withId(R.id.report_income_amount)).check(matches(withText(
+                context.getString(R.string.ledger_income_amount, income))));
+        onView(withId(R.id.report_expense_amount)).check(matches(withText(
+                context.getString(R.string.ledger_expense_amount, expense))));
+    }
+
+    private static void awaitVisibleText(int viewId, String expected) {
+        onView(withId(viewId)).perform(new ViewAction() {
+            @Override
+            public Matcher<View> getConstraints() {
+                return isAssignableFrom(TextView.class);
+            }
+
+            @Override
+            public String getDescription() {
+                return "等待金额显示为 " + expected;
+            }
+
+            @Override
+            public void perform(UiController uiController, View view) {
+                TextView field = (TextView) view;
+                long deadline = SystemClock.uptimeMillis() + 5000;
+                while ((!field.isShown() || !expected.contentEquals(field.getText()))
+                        && SystemClock.uptimeMillis() < deadline) {
+                    uiController.loopMainThreadForAtLeast(50);
+                }
+                assertTrue(getDescription(), field.isShown() && expected.contentEquals(field.getText()));
+            }
+        });
     }
 
     private static void awaitLedger(ActivityScenario<MainActivity> scenario, String balance, long... ids) {

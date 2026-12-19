@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.model.LedgerEntry;
+import com.example.homework.model.MonthlyReport;
 import com.example.homework.model.MonthlySummary;
 import com.example.homework.model.TransactionType;
 
@@ -155,6 +156,62 @@ public class SqliteLedgerRepositoryInstrumentedTest {
         return repository.getEntries(filter).stream()
                 .map(LedgerEntry::getId)
                 .collect(Collectors.toList());
+    }
+
+    @Test
+    public void reportGroupsExpensesAndRecalculatesAfterDeletion() {
+        repository.insertEntry(entry(TransactionType.INCOME, 200000, "salary", "2026-06-01"));
+        repository.insertEntry(entry(TransactionType.INCOME, 30000, "other", "2026-06-02"));
+        long lunchId = repository.insertEntry(entry(TransactionType.EXPENSE, 1850, "food", "2026-06-18"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 4500, "food", "2026-06-30"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 1975, "transport", "2026-06-18"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 1975, "other", "2026-06-20"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 525, "transport", "2026-07-01"));
+
+        MonthlyReport report = repository.getMonthlyReport("2026-06");
+        assertReportTotals(report, 230000, 10300, 219700);
+        List<MonthlyReport.ExpenseCategory> categories = report.getExpenseCategories();
+        assertEquals(3, categories.size());
+        assertEquals("food", categories.get(0).getCategoryId());
+        assertEquals(6350, categories.get(0).getAmountCents());
+        assertEquals("other", categories.get(1).getCategoryId());
+        assertEquals(1975, categories.get(1).getAmountCents());
+        assertEquals("transport", categories.get(2).getCategoryId());
+
+        assertTrue(repository.deleteEntry(lunchId));
+        MonthlyReport refreshed = repository.getMonthlyReport("2026-06");
+        assertReportTotals(refreshed, 230000, 8450, 221550);
+        assertEquals(4500, refreshed.getExpenseCategories().get(0).getAmountCents());
+        assertEquals(repository.getMonthlySummary("2026-06").getBalanceCents(),
+                refreshed.getSummary().getBalanceCents());
+    }
+
+    @Test
+    public void reportHandlesIncomeOnlyExpenseOnlyAndEmptyMonths() {
+        repository.insertEntry(entry(TransactionType.INCOME, 7500, "bonus", "2025-12-31"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 1250, "food", "2026-01-01"));
+
+        MonthlyReport incomeOnly = repository.getMonthlyReport("2025-12");
+        assertReportTotals(incomeOnly, 7500, 0, 7500);
+        assertTrue(incomeOnly.getExpenseCategories().isEmpty());
+
+        MonthlyReport expenseOnly = repository.getMonthlyReport("2026-01");
+        assertReportTotals(expenseOnly, 0, 1250, -1250);
+        assertEquals("food", expenseOnly.getExpenseCategories().get(0).getCategoryId());
+
+        MonthlyReport empty = repository.getMonthlyReport("2026-02");
+        assertReportTotals(empty, 0, 0, 0);
+        assertTrue(empty.getExpenseCategories().isEmpty());
+    }
+
+    private static void assertReportTotals(MonthlyReport report, long income, long expense, long balance) {
+        assertEquals(income, report.getSummary().getIncomeCents());
+        assertEquals(expense, report.getSummary().getExpenseCents());
+        assertEquals(balance, report.getSummary().getBalanceCents());
+        long categoryTotal = report.getExpenseCategories().stream()
+                .mapToLong(MonthlyReport.ExpenseCategory::getAmountCents)
+                .sum();
+        assertEquals(expense, categoryTotal);
     }
 
     @Test(expected = IllegalArgumentException.class)
