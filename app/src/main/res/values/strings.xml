@@ -15,7 +15,11 @@
     <string name="ledger_section_title">收支记录</string>
     <string name="category_filter_description">按类别筛选</string>
     <string name="category_all">全部</string>
+    <string name="ledger_date_filter_all">日期：整月</string>
+    <string name="ledger_date_filter_selected">日期：%1$s</string>
+    <string name="ledger_clear_date_filter">清除日期</string>
     <string name="empty_ledger">还没有收支记录，点击“记一笔”开始添加</string>
+    <string name="empty_filtered_ledger">没有符合筛选条件的流水，可调整筛选或点击“记一笔”</string>
     <string name="date_placeholder">记账日期</string>
     <string name="category_placeholder">类别</string>
     <string name="note_placeholder">备注</string>

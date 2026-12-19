@@ -1,6 +1,7 @@
 package com.example.homework.ui.ledger;
 
 import android.app.Activity;
+import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.database.SQLException;
 import android.os.Bundle;
@@ -31,6 +32,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -38,6 +40,7 @@ import java.util.concurrent.Executors;
 public class LedgerFragment extends Fragment {
 
     private static final String STATE_MONTH = "ledger_month";
+    private static final String STATE_DATE = "ledger_date";
     private static final String STATE_CATEGORY = "ledger_category";
 
     private FragmentLedgerBinding binding;
@@ -46,13 +49,20 @@ public class LedgerFragment extends Fragment {
     private ExecutorService queryExecutor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ActivityResultLauncher<Intent> entryFormLauncher;
+    private DatePickerDialog datePickerDialog;
     private String currentMonth;
+    private String selectedDate;
     private String selectedCategory;
     private int queryVersion;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        currentMonth = currentMonth(savedInstanceState);
+        if (savedInstanceState != null) {
+            selectedDate = savedInstanceState.getString(STATE_DATE);
+            selectedCategory = savedInstanceState.getString(STATE_CATEGORY);
+        }
         entryFormLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
                     Intent data = result.getData();
@@ -81,38 +91,55 @@ public class LedgerFragment extends Fragment {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         binding = FragmentLedgerBinding.inflate(inflater, container, false);
-        currentMonth = currentMonth(savedInstanceState);
         repository = new SqliteLedgerRepository(requireContext().getApplicationContext());
         queryExecutor = Executors.newSingleThreadExecutor();
-        binding.monthLabel.setText(currentMonth);
+        renderDateFilter();
         binding.ledgerList.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new LedgerEntryAdapter(this::openEditEntry);
         binding.ledgerList.setAdapter(adapter);
-        selectedCategory = savedInstanceState == null
-                ? null : savedInstanceState.getString(STATE_CATEGORY);
-        checkCategoryChip();
-        binding.categoryFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            selectedCategory = checkedIds.isEmpty() || checkedIds.get(0) == com.example.homework.R.id.all_category_chip
-                    ? null : categoryForChip(checkedIds.get(0));
-            loadEntries();
-        });
         binding.previousMonthButton.setOnClickListener(view -> changeMonth(-1));
         binding.nextMonthButton.setOnClickListener(view -> changeMonth(1));
+        binding.dateFilterButton.setOnClickListener(view -> showDatePicker());
+        binding.clearDateFilterButton.setOnClickListener(view -> {
+            selectedDate = null;
+            renderDateFilter();
+            loadEntries();
+        });
         binding.addEntryButton.setOnClickListener(view -> openAddEntry());
-        loadEntries();
         return binding.getRoot();
+    }
+
+    @Override
+    public void onViewStateRestored(@Nullable Bundle savedInstanceState) {
+        super.onViewStateRestored(savedInstanceState);
+        // 视图恢复检查状态后，再根据保存的类别 ID 初始化筛选。
+        checkCategoryChip();
+        binding.categoryFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            String category = checkedIds.isEmpty() ? null
+                    : (String) group.findViewById(checkedIds.get(0)).getTag();
+            if (!Objects.equals(selectedCategory, category)) {
+                selectedCategory = category;
+                loadEntries();
+            }
+        });
+        loadEntries();
     }
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_MONTH, currentMonth);
+        outState.putString(STATE_DATE, selectedDate);
         outState.putString(STATE_CATEGORY, selectedCategory);
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (datePickerDialog != null) {
+            datePickerDialog.dismiss();
+            datePickerDialog = null;
+        }
         queryVersion++;
         queryExecutor.execute(repository::close);
         queryExecutor.shutdown();
@@ -127,7 +154,7 @@ public class LedgerFragment extends Fragment {
             return;
         }
         String month = currentMonth;
-        LedgerFilter filter = new LedgerFilter(month, null, selectedCategory);
+        LedgerFilter filter = new LedgerFilter(month, selectedDate, selectedCategory);
         LedgerRepository source = repository;
         int version = ++queryVersion;
         queryExecutor.execute(() -> {
@@ -156,25 +183,29 @@ public class LedgerFragment extends Fragment {
         }
         LedgerRepository source = repository;
         FragmentLedgerBinding currentBinding = binding;
+        int version = queryVersion;
         queryExecutor.execute(() -> {
             try {
                 LedgerEntry entry = source.getEntry(entryId);
-                String entryMonth = entry == null ? null : entry.getEntryDate().substring(0, 7);
                 mainHandler.post(() -> {
-                    if (binding != currentBinding) {
+                    if (binding != currentBinding || version != queryVersion) {
                         return;
                     }
-                    if (entryMonth != null && !entryMonth.equals(currentMonth)) {
-                        currentMonth = entryMonth;
-                        binding.monthLabel.setText(currentMonth);
+                    if (entry != null) {
+                        String entryDate = entry.getEntryDate();
+                        currentMonth = entryDate.substring(0, 7);
+                        if (!entryDate.equals(selectedDate)) {
+                            selectedDate = null;
+                        }
+                        renderDateFilter();
+                        selectedCategory = null;
+                        checkCategoryChip();
                     }
-                    selectedCategory = null;
-                    checkCategoryChip();
                     loadEntries();
                 });
             } catch (SQLException exception) {
                 mainHandler.post(() -> {
-                    if (binding == currentBinding) {
+                    if (binding == currentBinding && version == queryVersion) {
                         showQueryError();
                     }
                 });
@@ -188,7 +219,8 @@ public class LedgerFragment extends Fragment {
         }
         adapter.submitList(entries);
         if (entries.isEmpty()) {
-            binding.emptyState.setText(R.string.empty_ledger);
+            binding.emptyState.setText(selectedDate == null && selectedCategory == null
+                    ? R.string.empty_ledger : R.string.empty_filtered_ledger);
             showEmptyState();
         } else {
             binding.ledgerList.setVisibility(View.VISIBLE);
@@ -224,19 +256,45 @@ public class LedgerFragment extends Fragment {
     }
 
     private void changeMonth(int offset) {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = Calendar.getInstance(Locale.US);
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         calendar.set(Calendar.YEAR, Integer.parseInt(currentMonth.substring(0, 4)));
         calendar.set(Calendar.MONTH, Integer.parseInt(currentMonth.substring(5, 7)) - 1);
         calendar.add(Calendar.MONTH, offset);
         currentMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(calendar.getTime());
-        binding.monthLabel.setText(currentMonth);
+        selectedDate = null;
+        renderDateFilter();
         loadEntries();
+    }
+
+    private void showDatePicker() {
+        String initialDate = selectedDate;
+        if (initialDate == null) {
+            String today = today();
+            initialDate = today.startsWith(currentMonth) ? today : currentMonth + "-01";
+        }
+        datePickerDialog = new DatePickerDialog(requireContext(), (picker, year, month, day) -> {
+            selectedDate = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day);
+            currentMonth = selectedDate.substring(0, 7);
+            renderDateFilter();
+            loadEntries();
+        }, Integer.parseInt(initialDate.substring(0, 4)),
+                Integer.parseInt(initialDate.substring(5, 7)) - 1,
+                Integer.parseInt(initialDate.substring(8, 10)));
+        datePickerDialog.show();
+    }
+
+    private void renderDateFilter() {
+        binding.monthLabel.setText(currentMonth);
+        binding.dateFilterButton.setText(selectedDate == null
+                ? getString(R.string.ledger_date_filter_all)
+                : getString(R.string.ledger_date_filter_selected, selectedDate));
+        binding.clearDateFilterButton.setVisibility(selectedDate == null ? View.GONE : View.VISIBLE);
     }
 
     private void openAddEntry() {
         Intent intent = new Intent(requireContext(), EntryFormActivity.class);
-        intent.putExtra(EntryFormActivity.EXTRA_ENTRY_DATE, today());
+        intent.putExtra(EntryFormActivity.EXTRA_ENTRY_DATE, selectedDate == null ? today() : selectedDate);
         entryFormLauncher.launch(intent);
     }
 
@@ -258,31 +316,13 @@ public class LedgerFragment extends Fragment {
         return new SimpleDateFormat("yyyy-MM", Locale.US).format(Calendar.getInstance().getTime());
     }
 
-    private static String categoryForChip(int chipId) {
-        if (chipId == com.example.homework.R.id.food_category_chip) {
-            return "food";
-        }
-        if (chipId == com.example.homework.R.id.transport_category_chip) {
-            return "transport";
-        }
-        if (chipId == com.example.homework.R.id.learning_category_chip) {
-            return "learning";
-        }
-        return null;
-    }
-
     private void checkCategoryChip() {
-        if (binding == null) {
-            return;
-        }
-        if ("food".equals(selectedCategory)) {
-            binding.categoryFilters.check(com.example.homework.R.id.food_category_chip);
-        } else if ("transport".equals(selectedCategory)) {
-            binding.categoryFilters.check(com.example.homework.R.id.transport_category_chip);
-        } else if ("learning".equals(selectedCategory)) {
-            binding.categoryFilters.check(com.example.homework.R.id.learning_category_chip);
-        } else {
-            binding.categoryFilters.check(com.example.homework.R.id.all_category_chip);
+        for (int index = 0; index < binding.categoryFilters.getChildCount(); index++) {
+            View chip = binding.categoryFilters.getChildAt(index);
+            if (Objects.equals(chip.getTag(), selectedCategory)) {
+                binding.categoryFilters.check(chip.getId());
+                return;
+            }
         }
     }
 }

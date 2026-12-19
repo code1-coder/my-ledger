@@ -1,0 +1,152 @@
+package com.example.homework.ui.ledger;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.DatePicker;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import com.example.homework.MainActivity;
+import com.example.homework.R;
+import com.example.homework.data.local.SqliteLedgerRepository;
+import com.example.homework.model.LedgerEntry;
+import com.example.homework.model.TransactionType;
+
+import org.hamcrest.Matcher;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
+import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(AndroidJUnit4.class)
+public class LedgerFilterInstrumentedTest {
+
+    @Test
+    public void restoresCombinedFiltersAndResetsEachConditionIndependently() {
+        Context context = ApplicationProvider.getApplicationContext();
+        SqliteLedgerRepository repository = new SqliteLedgerRepository(context);
+        long[] ids = new long[4];
+        try {
+            ids[0] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    100, "food", "2032-02-01", null));
+            ids[1] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    200, "food", "2032-02-29", null));
+            ids[2] = repository.insertEntry(new LedgerEntry(0, TransactionType.INCOME,
+                    800, "salary", "2032-02-29", null));
+            ids[3] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    400, "food", "2032-03-01", null));
+
+            try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                onView(withId(R.id.food_category_chip)).perform(click());
+                selectDate(2032, 2, 29);
+                onView(withId(R.id.month_label)).check(matches(withText("2032-02")));
+                awaitLedger(scenario, "¥5.00", ids[1]);
+
+                scenario.recreate();
+                onView(withId(R.id.food_category_chip)).check(matches(isChecked()));
+                onView(withId(R.id.date_filter_button)).check(matches(withText(
+                        context.getString(R.string.ledger_date_filter_selected, "2032-02-29"))));
+                awaitLedger(scenario, "¥5.00", ids[1]);
+
+                onView(withId(R.id.add_entry_button)).perform(click());
+                onView(withId(R.id.date_input)).check(matches(withText("2032-02-29")));
+                pressBack();
+
+                onView(withId(R.id.clear_date_filter_button)).perform(click());
+                onView(withId(R.id.food_category_chip)).check(matches(isChecked()));
+                awaitLedger(scenario, "¥5.00", ids[1], ids[0]);
+
+                selectDate(2032, 2, 29);
+                onView(withId(R.id.all_category_chip)).perform(click());
+                onView(withId(R.id.date_filter_button)).check(matches(withText(
+                        context.getString(R.string.ledger_date_filter_selected, "2032-02-29"))));
+                awaitLedger(scenario, "¥5.00", ids[2], ids[1]);
+
+                onView(withId(R.id.food_category_chip)).perform(click());
+                onView(withId(R.id.next_month_button)).perform(click());
+                onView(withId(R.id.month_label)).check(matches(withText("2032-03")));
+                onView(withId(R.id.date_filter_button)).check(matches(withText(R.string.ledger_date_filter_all)));
+                onView(withId(R.id.food_category_chip)).check(matches(isChecked()));
+                awaitLedger(scenario, "¥-4.00", ids[3]);
+
+                selectDate(2032, 3, 2);
+                awaitLedger(scenario, "¥-4.00");
+                onView(withId(R.id.empty_state)).check(matches(withText(R.string.empty_filtered_ledger)));
+                onView(withId(R.id.empty_state)).check(matches(isDisplayed()));
+                onView(withId(R.id.add_entry_button)).check(matches(isDisplayed()));
+            }
+        } finally {
+            for (long id : ids) {
+                repository.deleteEntry(id);
+            }
+            repository.close();
+        }
+    }
+
+    private static void selectDate(int year, int month, int day) {
+        onView(withId(R.id.date_filter_button)).perform(click());
+        onView(isAssignableFrom(DatePicker.class)).perform(new ViewAction() {
+            @Override
+            public Matcher<View> getConstraints() {
+                return isAssignableFrom(DatePicker.class);
+            }
+
+            @Override
+            public String getDescription() {
+                return "选择日期";
+            }
+
+            @Override
+            public void perform(UiController uiController, View view) {
+                ((DatePicker) view).updateDate(year, month - 1, day);
+            }
+        });
+        onView(withId(android.R.id.button1)).perform(click());
+    }
+
+    private static void awaitLedger(ActivityScenario<MainActivity> scenario, String balance, long... ids) {
+        AtomicBoolean matches = new AtomicBoolean();
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            scenario.onActivity(activity -> {
+                RecyclerView list = activity.findViewById(R.id.ledger_list);
+                TextView amount = activity.findViewById(R.id.balance_amount);
+                RecyclerView.Adapter<?> adapter = list == null ? null : list.getAdapter();
+                matches.set(false);
+                if (adapter == null || adapter.getItemCount() != ids.length
+                        || !balance.contentEquals(amount.getText())) {
+                    return;
+                }
+                for (int index = 0; index < ids.length; index++) {
+                    if (adapter.getItemId(index) != ids[index]) {
+                        return;
+                    }
+                }
+                matches.set(true);
+            });
+            if (matches.get()) {
+                return;
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < deadline);
+        assertTrue("列表应显示预期流水，整月结余应为 " + balance, matches.get());
+    }
+}

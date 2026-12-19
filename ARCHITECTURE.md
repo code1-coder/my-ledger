@@ -34,10 +34,13 @@ SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型�
 
 新增与编辑共用 `EntryFormActivity`。显式 Intent 在新增时传入可选日期，在编辑时只传流水 ID。`EntryFormViewModel` 在后台通过 `LedgerRepository` 回查、保存或删除流水，并在配置变更时保留任务结果。表单区分操作成功与记录已不存在，并通过 Activity Result 回传操作类型及流水 ID。
 
-编辑、删除或记录失效后，`LedgerFragment` 保留当前月份和类别，重查列表并用 DiffUtil 更新。同时通过仓库独立查询所选整月的收入、支出与结余。查询失败时显示错误提示和不可用金额。
+编辑、删除或记录失效后，`LedgerFragment` 保留当前月份、日期和类别，重查列表并用 DiffUtil 更新。查询失败时显示错误提示和不可用金额。
+
+`LedgerFilter` 包含必需的月份和可选的日期、类别。仓库用月初（含）到下月月初（不含）限定范围，再以 AND 追加日期和类别等值条件。条件值通过 `selectionArgs` 绑定。首页独立调用 `getMonthlySummary(month)` 查询所选整月的收入、支出与结余。
+
+`LedgerFragment` 保存月份、日期和类别 ID，重建时恢复选项。月份箭头清除日期并保留类别，选中异月日期会同步月份。类别 Chip 的 tag 使用 SQLite 存储的稳定类别 ID，从「记一笔」进入时通过 `EXTRA_ENTRY_DATE` 预填已选日期。
 
 ## 建议后续实施顺序
 
-1. 接入日期和类别组合筛选。
-2. 实现月报页面和支出分类统计。
-3. 补足生命周期与迁移验收，完成端到端设备验证。
+1. 实现月报页面和支出分类统计。
+2. 补足生命周期与迁移验收，完成端到端设备验证。

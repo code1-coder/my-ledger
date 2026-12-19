@@ -15,7 +15,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -119,6 +122,39 @@ public class SqliteLedgerRepositoryInstrumentedTest {
                 new LedgerFilter("2026-01", null, null));
         assertEquals(1, january.size());
         assertEquals(januaryId, january.get(0).getId());
+    }
+
+    @Test
+    public void combinesOptionalFiltersWithinLeapMonthAndKeepsFullMonthTotals() {
+        long firstDay = repository.insertEntry(
+                entry(TransactionType.EXPENSE, 100, "food", "2024-02-01"));
+        long leapDayFood = repository.insertEntry(
+                entry(TransactionType.EXPENSE, 200, "food", "2024-02-29"));
+        long leapDayIncome = repository.insertEntry(
+                entry(TransactionType.INCOME, 800, "bonus", "2024-02-29"));
+        repository.insertEntry(entry(TransactionType.EXPENSE, 400, "food", "2024-03-01"));
+
+        assertEquals(Arrays.asList(leapDayIncome, leapDayFood, firstDay),
+                idsFor(new LedgerFilter("2024-02", null, null)));
+        assertEquals(Arrays.asList(leapDayIncome, leapDayFood),
+                idsFor(new LedgerFilter("2024-02", "2024-02-29", null)));
+        assertEquals(Collections.singletonList(leapDayFood),
+                idsFor(new LedgerFilter("2024-02", "2024-02-29", "food")));
+        assertEquals(Arrays.asList(leapDayFood, firstDay),
+                idsFor(new LedgerFilter("2024-02", null, "food")));
+        assertTrue(idsFor(new LedgerFilter("2024-02", "2024-02-01", "bonus")).isEmpty());
+        assertTrue(idsFor(new LedgerFilter("2024-02", "2024-03-01", "food")).isEmpty());
+
+        MonthlySummary summary = repository.getMonthlySummary("2024-02");
+        assertEquals(800, summary.getIncomeCents());
+        assertEquals(300, summary.getExpenseCents());
+        assertEquals(500, summary.getBalanceCents());
+    }
+
+    private List<Long> idsFor(LedgerFilter filter) {
+        return repository.getEntries(filter).stream()
+                .map(LedgerEntry::getId)
+                .collect(Collectors.toList());
     }
 
     @Test(expected = IllegalArgumentException.class)

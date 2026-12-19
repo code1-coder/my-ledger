@@ -249,7 +249,8 @@ public final class SqliteLedgerRepository implements LedgerRepository {
         if (parsed == null || position.getIndex() != month.length()) {
             throw new IllegalArgumentException("月份不是有效日期");
         }
-        Calendar calendar = Calendar.getInstance();
+        // 月界与月份解析使用同一公历，避免设备地区的默认历法改变查询范围。
+        Calendar calendar = Calendar.getInstance(Locale.US);
         calendar.setTime(parsed);
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         String startDate = formatDate(calendar);

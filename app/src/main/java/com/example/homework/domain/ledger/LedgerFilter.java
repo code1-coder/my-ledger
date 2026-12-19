@@ -1,6 +1,6 @@
 package com.example.homework.domain.ledger;
 
-/** 流水列表查询条件；字段为 null 时表示不按该字段筛选。 */
+/** 流水列表查询条件。月份必需，日期和类别为 null 时表示不按该字段筛选。 */
 public final class LedgerFilter {
 
     private final String month;

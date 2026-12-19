@@ -129,6 +129,31 @@
         android:textAppearance="?attr/textAppearanceTitleMedium"
         android:textStyle="bold" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/date_filter_button"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/ledger_date_filter_all" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/clear_date_filter_button"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/ledger_clear_date_filter"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -140,7 +165,8 @@
             android:id="@+id/category_filters"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:selectionRequired="false"
+            app:selectionRequired="true"
+            app:singleLine="true"
             app:singleSelection="true">
 
             <com.google.android.material.chip.Chip
@@ -152,17 +178,50 @@
             <com.google.android.material.chip.Chip
                 android:id="@+id/food_category_chip"
                 style="@style/Widget.Homework.FilterChip"
+                android:tag="food"
                 android:text="@string/category_food" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/transport_category_chip"
                 style="@style/Widget.Homework.FilterChip"
+                android:tag="transport"
                 android:text="@string/category_transport" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/learning_category_chip"
                 style="@style/Widget.Homework.FilterChip"
+                android:tag="learning"
                 android:text="@string/category_learning" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/shopping_category_chip"
+                style="@style/Widget.Homework.FilterChip"
+                android:tag="shopping"
+                android:text="@string/category_shopping" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/daily_category_chip"
+                style="@style/Widget.Homework.FilterChip"
+                android:tag="daily"
+                android:text="@string/category_daily" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/salary_category_chip"
+                style="@style/Widget.Homework.FilterChip"
+                android:tag="salary"
+                android:text="@string/category_salary" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/bonus_category_chip"
+                style="@style/Widget.Homework.FilterChip"
+                android:tag="bonus"
+                android:text="@string/category_bonus" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/other_category_chip"
+                style="@style/Widget.Homework.FilterChip"
+                android:tag="other"
+                android:text="@string/category_other" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
