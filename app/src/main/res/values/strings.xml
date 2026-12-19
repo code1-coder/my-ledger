@@ -40,4 +40,19 @@
     <string name="category_salary">工资</string>
     <string name="category_bonus">奖金</string>
     <string name="category_other">其他</string>
+    <string name="edit_entry">编辑流水</string>
+    <string name="delete_entry">删除记录</string>
+    <string name="confirm_delete_title">确认删除记录</string>
+    <string name="confirm_delete_message">删除后无法恢复，确定要删除这笔记录吗？</string>
+    <string name="record_missing">这笔记录已不存在</string>
+    <string name="delete_success">记录已删除</string>
+    <string name="delete_error">删除失败，请重试</string>
+    <string name="entry_load_error">无法读取这笔记录，请返回列表重试</string>
+    <string name="entry_update_success">记录已更新</string>
+    <string name="entry_update_error">更新失败，请检查输入后重试</string>
+    <string name="validation_note">备注最多 50 字</string>
+    <string name="ledger_currency_amount">¥%1$s</string>
+    <string name="ledger_income_amount">收入  %1$s</string>
+    <string name="ledger_expense_amount">支出  %1$s</string>
+    <string name="ledger_amount_unavailable">—</string>
 </resources>

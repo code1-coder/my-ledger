@@ -1,27 +1,32 @@
 package com.example.homework.ui.ledger;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.database.SQLException;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.example.homework.R;
 import com.example.homework.data.local.SqliteLedgerRepository;
 import com.example.homework.databinding.FragmentLedgerBinding;
 import com.example.homework.domain.ledger.LedgerFilter;
+import com.example.homework.domain.ledger.LedgerRepository;
 import com.example.homework.model.LedgerEntry;
+import com.example.homework.model.MonthlySummary;
 import com.example.homework.ui.entry.EntryFormActivity;
 
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
@@ -40,22 +45,31 @@ public class LedgerFragment extends Fragment {
     private SqliteLedgerRepository repository;
     private ExecutorService queryExecutor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private ActivityResultLauncher<Intent> addEntryLauncher;
+    private ActivityResultLauncher<Intent> entryFormLauncher;
     private String currentMonth;
     private String selectedCategory;
+    private int queryVersion;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        addEntryLauncher = registerForActivityResult(
+        entryFormLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
-                    if (result.getResultCode() == android.app.Activity.RESULT_OK
-                            && result.getData() != null
-                            && EntryFormActivity.OPERATION_CREATED.equals(result.getData()
-                                    .getStringExtra(EntryFormActivity.EXTRA_OPERATION))) {
-                        long entryId = result.getData().getLongExtra(
-                                EntryFormActivity.EXTRA_ENTRY_ID, 0);
-                        refreshAfterCreate(entryId);
+                    Intent data = result.getData();
+                    if (data == null) {
+                        return;
+                    }
+                    String operation = data.getStringExtra(EntryFormActivity.EXTRA_OPERATION);
+                    if (result.getResultCode() == Activity.RESULT_OK) {
+                        if (EntryFormActivity.OPERATION_CREATED.equals(operation)) {
+                            refreshAfterCreate(data.getLongExtra(EntryFormActivity.EXTRA_ENTRY_ID, 0));
+                        } else if (EntryFormActivity.OPERATION_UPDATED.equals(operation)
+                                || EntryFormActivity.OPERATION_DELETED.equals(operation)) {
+                            loadEntries();
+                        }
+                    } else if (result.getResultCode() == EntryFormActivity.RESULT_ENTRY_MISSING
+                            && EntryFormActivity.OPERATION_MISSING.equals(operation)) {
+                        loadEntries();
                     }
                 });
     }
@@ -72,9 +86,7 @@ public class LedgerFragment extends Fragment {
         queryExecutor = Executors.newSingleThreadExecutor();
         binding.monthLabel.setText(currentMonth);
         binding.ledgerList.setLayoutManager(new LinearLayoutManager(requireContext()));
-        adapter = new LedgerEntryAdapter(entryId -> {
-            // 阶段 6 接入编辑页前，列表行只保留稳定 ID 的页面回调。
-        });
+        adapter = new LedgerEntryAdapter(this::openEditEntry);
         binding.ledgerList.setAdapter(adapter);
         selectedCategory = savedInstanceState == null
                 ? null : savedInstanceState.getString(STATE_CATEGORY);
@@ -101,14 +113,11 @@ public class LedgerFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        if (queryExecutor != null) {
-            queryExecutor.shutdownNow();
-            queryExecutor = null;
-        }
-        if (repository != null) {
-            repository.close();
-            repository = null;
-        }
+        queryVersion++;
+        queryExecutor.execute(repository::close);
+        queryExecutor.shutdown();
+        queryExecutor = null;
+        repository = null;
         adapter = null;
         binding = null;
     }
@@ -117,14 +126,26 @@ public class LedgerFragment extends Fragment {
         if (binding == null || queryExecutor == null || repository == null) {
             return;
         }
-        final String month = currentMonth;
-        final String category = selectedCategory;
+        String month = currentMonth;
+        LedgerFilter filter = new LedgerFilter(month, null, selectedCategory);
+        LedgerRepository source = repository;
+        int version = ++queryVersion;
         queryExecutor.execute(() -> {
             try {
-                List<LedgerEntry> entries = repository.getEntries(new LedgerFilter(month, null, category));
-                mainHandler.post(() -> applyEntries(entries));
-            } catch (RuntimeException exception) {
-                mainHandler.post(() -> showQueryError());
+                List<LedgerEntry> entries = source.getEntries(filter);
+                MonthlySummary summary = source.getMonthlySummary(month);
+                mainHandler.post(() -> {
+                    if (version == queryVersion) {
+                        applyEntries(entries);
+                        applySummary(summary);
+                    }
+                });
+            } catch (SQLException | IllegalArgumentException exception) {
+                mainHandler.post(() -> {
+                    if (version == queryVersion) {
+                        showQueryError();
+                    }
+                });
             }
         });
     }
@@ -133,12 +154,14 @@ public class LedgerFragment extends Fragment {
         if (queryExecutor == null || repository == null) {
             return;
         }
+        LedgerRepository source = repository;
+        FragmentLedgerBinding currentBinding = binding;
         queryExecutor.execute(() -> {
             try {
-                LedgerEntry entry = repository.getEntry(entryId);
+                LedgerEntry entry = source.getEntry(entryId);
                 String entryMonth = entry == null ? null : entry.getEntryDate().substring(0, 7);
                 mainHandler.post(() -> {
-                    if (binding == null) {
+                    if (binding != currentBinding) {
                         return;
                     }
                     if (entryMonth != null && !entryMonth.equals(currentMonth)) {
@@ -149,8 +172,12 @@ public class LedgerFragment extends Fragment {
                     checkCategoryChip();
                     loadEntries();
                 });
-            } catch (RuntimeException exception) {
-                mainHandler.post(this::showQueryError);
+            } catch (SQLException exception) {
+                mainHandler.post(() -> {
+                    if (binding == currentBinding) {
+                        showQueryError();
+                    }
+                });
             }
         });
     }
@@ -161,11 +188,25 @@ public class LedgerFragment extends Fragment {
         }
         adapter.submitList(entries);
         if (entries.isEmpty()) {
+            binding.emptyState.setText(R.string.empty_ledger);
             showEmptyState();
         } else {
             binding.ledgerList.setVisibility(View.VISIBLE);
             binding.emptyState.setVisibility(View.GONE);
         }
+    }
+
+    private void applySummary(MonthlySummary summary) {
+        binding.balanceAmount.setText(formatCurrency(summary.getBalanceCents()));
+        binding.incomeAmount.setText(getString(R.string.ledger_income_amount,
+                formatCurrency(summary.getIncomeCents())));
+        binding.expenseAmount.setText(getString(R.string.ledger_expense_amount,
+                formatCurrency(summary.getExpenseCents())));
+    }
+
+    private String formatCurrency(long amountCents) {
+        return getString(R.string.ledger_currency_amount,
+                BigDecimal.valueOf(amountCents, 2).toPlainString());
     }
 
     private void showEmptyState() {
@@ -174,17 +215,19 @@ public class LedgerFragment extends Fragment {
     }
 
     private void showQueryError() {
-        if (getContext() != null) {
-            Toast.makeText(requireContext(), getString(com.example.homework.R.string.ledger_load_error),
-                    Toast.LENGTH_SHORT).show();
-        }
+        String unavailable = getString(R.string.ledger_amount_unavailable);
+        binding.balanceAmount.setText(unavailable);
+        binding.incomeAmount.setText(getString(R.string.ledger_income_amount, unavailable));
+        binding.expenseAmount.setText(getString(R.string.ledger_expense_amount, unavailable));
+        binding.emptyState.setText(R.string.ledger_load_error);
+        showEmptyState();
     }
 
     private void changeMonth(int offset) {
         Calendar calendar = Calendar.getInstance();
+        calendar.set(Calendar.DAY_OF_MONTH, 1);
         calendar.set(Calendar.YEAR, Integer.parseInt(currentMonth.substring(0, 4)));
         calendar.set(Calendar.MONTH, Integer.parseInt(currentMonth.substring(5, 7)) - 1);
-        calendar.set(Calendar.DAY_OF_MONTH, 1);
         calendar.add(Calendar.MONTH, offset);
         currentMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(calendar.getTime());
         binding.monthLabel.setText(currentMonth);
@@ -194,7 +237,13 @@ public class LedgerFragment extends Fragment {
     private void openAddEntry() {
         Intent intent = new Intent(requireContext(), EntryFormActivity.class);
         intent.putExtra(EntryFormActivity.EXTRA_ENTRY_DATE, today());
-        addEntryLauncher.launch(intent);
+        entryFormLauncher.launch(intent);
+    }
+
+    private void openEditEntry(long entryId) {
+        Intent intent = new Intent(requireContext(), EntryFormActivity.class);
+        intent.putExtra(EntryFormActivity.EXTRA_ENTRY_ID, entryId);
+        entryFormLauncher.launch(intent);
     }
 
     private static String today() {

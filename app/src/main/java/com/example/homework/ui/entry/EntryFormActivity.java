@@ -3,96 +3,124 @@ package com.example.homework.ui.entry;
 import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.homework.R;
-import com.example.homework.data.local.SqliteLedgerRepository;
 import com.example.homework.databinding.ActivityEntryFormBinding;
 import com.example.homework.model.LedgerEntry;
 import com.example.homework.model.TransactionType;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-/** 新增流水表单，通过仓库持久化成功后以 Activity Result 返回记录 ID。 */
+/** 新增与编辑共用的表单，通过 Activity Result 返回操作类型和流水 ID。 */
 public class EntryFormActivity extends AppCompatActivity {
 
     public static final String EXTRA_ENTRY_DATE = "com.example.homework.extra.ENTRY_DATE";
     public static final String EXTRA_OPERATION = "com.example.homework.extra.OPERATION";
     public static final String EXTRA_ENTRY_ID = "com.example.homework.extra.ENTRY_ID";
     public static final String OPERATION_CREATED = "created";
+    public static final String OPERATION_UPDATED = "updated";
+    public static final String OPERATION_DELETED = "deleted";
+    public static final String OPERATION_MISSING = "missing";
+    public static final int RESULT_ENTRY_MISSING = RESULT_FIRST_USER;
 
     private static final String STATE_TYPE = "entry_type";
     private static final String STATE_CATEGORY = "entry_category";
     private static final String STATE_DATE = "entry_date";
+    private static final String STATE_AMOUNT = "entry_amount";
+    private static final String STATE_NOTE = "entry_note";
+    private static final String STATE_READY = "entry_ready";
     private static final String DATE_FORMAT = "yyyy-MM-dd";
 
     private ActivityEntryFormBinding binding;
-    private SqliteLedgerRepository repository;
-    private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private EntryFormViewModel viewModel;
+    private final OnBackPressedCallback blockBackDuringWrite = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            // 写入已开始，等结果返回再离开页面。
+        }
+    };
     private TransactionType selectedType = TransactionType.EXPENSE;
     private String selectedCategory;
     private String selectedDate;
+    private long editingEntryId;
+    private boolean formReady;
+    private boolean renderingType;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         binding = ActivityEntryFormBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        repository = new SqliteLedgerRepository(getApplicationContext());
+        editingEntryId = getIntent().getLongExtra(EXTRA_ENTRY_ID, 0);
+        if (getIntent().hasExtra(EXTRA_ENTRY_ID) && editingEntryId <= 0) {
+            finishWithOperation(OPERATION_MISSING, editingEntryId);
+            return;
+        }
+        viewModel = new ViewModelProvider(this).get(EntryFormViewModel.class);
+        getOnBackPressedDispatcher().addCallback(this, blockBackDuringWrite);
 
         selectedDate = initialDate(savedInstanceState);
+        formReady = editingEntryId == 0;
         if (savedInstanceState != null) {
             selectedType = TransactionType.valueOf(
                     savedInstanceState.getString(STATE_TYPE, TransactionType.EXPENSE.name()));
             selectedCategory = savedInstanceState.getString(STATE_CATEGORY);
+            formReady |= savedInstanceState.getBoolean(STATE_READY);
+            binding.amountInput.setText(savedInstanceState.getString(STATE_AMOUNT));
+            binding.noteInput.setText(savedInstanceState.getString(STATE_NOTE));
         }
 
         binding.dateInput.setText(selectedDate);
         binding.dateInput.setOnClickListener(view -> showDatePicker());
         binding.typeToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (isChecked) {
+            if (isChecked && !renderingType) {
                 selectedType = checkedId == R.id.income_type_button
                         ? TransactionType.INCOME : TransactionType.EXPENSE;
-                renderCategories(selectedCategory);
+                renderCategories("other".equals(selectedCategory) ? selectedCategory : null);
             }
         });
         binding.saveEntryButton.setOnClickListener(view -> saveEntry());
+        binding.deleteEntryButton.setOnClickListener(view -> confirmDelete());
         renderTypeSelection();
         renderCategories(selectedCategory);
+        if (editingEntryId > 0) {
+            binding.entryFormTitle.setText(R.string.edit_entry);
+            binding.deleteEntryButton.setVisibility(View.VISIBLE);
+            setFormEnabled(false);
+            viewModel.load(editingEntryId);
+        }
+        viewModel.state().observe(this, this::renderState);
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putString(STATE_TYPE, selectedType.name());
         outState.putString(STATE_CATEGORY, selectedCategory);
         outState.putString(STATE_DATE, selectedDate);
+        outState.putString(STATE_AMOUNT, binding.amountInput.getText().toString());
+        outState.putString(STATE_NOTE, binding.noteInput.getText().toString());
+        outState.putBoolean(STATE_READY, formReady);
         super.onSaveInstanceState(outState);
-    }
-
-    @Override
-    protected void onDestroy() {
-        saveExecutor.shutdownNow();
-        super.onDestroy();
     }
 
     private void renderTypeSelection() {
         int checkedId = selectedType == TransactionType.INCOME
                 ? R.id.income_type_button : R.id.expense_type_button;
-        if (binding.typeToggleGroup.getCheckedButtonId() != checkedId) {
-            binding.typeToggleGroup.check(checkedId);
-        }
+        renderingType = true;
+        binding.typeToggleGroup.check(checkedId);
+        renderingType = false;
     }
 
     private void renderCategories(String preferredCategory) {
@@ -108,21 +136,18 @@ public class EntryFormActivity extends AppCompatActivity {
                         getString(R.string.category_learning), getString(R.string.category_shopping),
                         getString(R.string.category_daily), getString(R.string.category_other)};
 
-        String categoryToCheck = contains(categoryIds, preferredCategory)
-                ? preferredCategory : categoryIds[0];
+        String categoryToCheck = preferredCategory == null ? categoryIds[0] : preferredCategory;
         selectedCategory = categoryToCheck;
         int checkedViewId = View.NO_ID;
         for (int index = 0; index < categoryIds.length; index++) {
-            Chip chip = new Chip(this);
-            chip.setId(View.generateViewId());
-            chip.setText(categoryNames[index]);
-            chip.setCheckable(true);
-            chip.setMinHeight((int) (48 * getResources().getDisplayMetrics().density + 0.5f));
-            chip.setTag(categoryIds[index]);
-            binding.entryCategoryGroup.addView(chip);
+            int chipId = addCategoryChip(categoryIds[index], categoryNames[index]);
             if (categoryIds[index].equals(categoryToCheck)) {
-                checkedViewId = chip.getId();
+                checkedViewId = chipId;
             }
+        }
+        if (checkedViewId == View.NO_ID) {
+            // 保留旧账使用的类别，用户可以在编辑时主动更换。
+            checkedViewId = addCategoryChip(categoryToCheck, categoryToCheck);
         }
         binding.entryCategoryGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (!checkedIds.isEmpty()) {
@@ -132,6 +157,17 @@ public class EntryFormActivity extends AppCompatActivity {
             }
         });
         binding.entryCategoryGroup.check(checkedViewId);
+    }
+
+    private int addCategoryChip(String categoryId, String label) {
+        Chip chip = new Chip(this);
+        chip.setId(View.generateViewId());
+        chip.setText(label);
+        chip.setCheckable(true);
+        chip.setMinHeight((int) (48 * getResources().getDisplayMetrics().density + 0.5f));
+        chip.setTag(categoryId);
+        binding.entryCategoryGroup.addView(chip);
+        return chip.getId();
     }
 
     private void showDatePicker() {
@@ -154,6 +190,9 @@ public class EntryFormActivity extends AppCompatActivity {
     }
 
     private void saveEntry() {
+        if (!binding.saveEntryButton.isEnabled()) {
+            return;
+        }
         String amountText = binding.amountInput.getText() == null
                 ? "" : binding.amountInput.getText().toString().trim();
         Long amountCents = EntryFormValidator.parseAmount(amountText);
@@ -174,47 +213,121 @@ public class EntryFormActivity extends AppCompatActivity {
         }
         binding.dateInputLayout.setError(null);
 
-        String note = binding.noteInput.getText() == null
-                ? null : binding.noteInput.getText().toString().trim();
-        if (note != null && note.isEmpty()) {
-            note = null;
-        }
-        LedgerEntry entry = new LedgerEntry(0, selectedType, amountCents,
-                selectedCategory, selectedDate, note);
-        binding.saveEntryButton.setEnabled(false);
-        saveExecutor.execute(() -> {
-            try {
-                long entryId = repository.insertEntry(entry);
-                mainHandler.post(() -> completeSave(entryId));
-            } catch (IllegalArgumentException | android.database.SQLException exception) {
-                mainHandler.post(this::showSaveError);
-            } finally {
-                if (isFinishing() || isDestroyed()) {
-                    repository.close();
-                    repository = null;
-                }
-            }
-        });
-    }
-
-    private void completeSave(long entryId) {
-        if (isFinishing() || isDestroyed()) {
+        String note = binding.noteInput.getText().toString();
+        if (note.length() > 50) {
+            binding.noteInputLayout.setError(getString(R.string.validation_note));
             return;
         }
+        binding.noteInputLayout.setError(null);
+        if (note.trim().isEmpty()) {
+            note = null;
+        }
+        LedgerEntry entry = new LedgerEntry(editingEntryId, selectedType, amountCents,
+                selectedCategory, selectedDate, note);
+        viewModel.save(entry);
+    }
+
+    private void renderState(EntryFormViewModel.State state) {
+        if (isFinishing()) {
+            return;
+        }
+        blockBackDuringWrite.setEnabled(state.status == EntryFormViewModel.Status.SAVING
+                || state.status == EntryFormViewModel.Status.DELETING);
+        binding.entryFormProgress.setVisibility(state.status == EntryFormViewModel.Status.LOADING
+                || blockBackDuringWrite.isEnabled() ? View.VISIBLE : View.GONE);
+        switch (state.status) {
+            case LOADING:
+            case SAVING:
+            case DELETING:
+                setFormEnabled(false);
+                break;
+            case READY:
+                if (!formReady) {
+                    populateEntry(state.entry);
+                }
+                setFormEnabled(true);
+                break;
+            case WRITE_FAILED:
+                setFormEnabled(true);
+                int message = OPERATION_DELETED.equals(state.operation) ? R.string.delete_error
+                        : editingEntryId > 0 ? R.string.entry_update_error : R.string.entry_save_error;
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                break;
+            case LOAD_FAILED:
+                Toast.makeText(this, R.string.entry_load_error, Toast.LENGTH_LONG).show();
+                finish();
+                break;
+            case FINISHED:
+                finishWithOperation(state.operation, state.entryId);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void setFormEnabled(boolean enabled) {
+        binding.saveEntryButton.setEnabled(enabled);
+        binding.deleteEntryButton.setEnabled(enabled);
+        binding.typeToggleGroup.setEnabled(enabled);
+        binding.amountInput.setEnabled(enabled);
+        binding.dateInput.setEnabled(enabled);
+        binding.noteInput.setEnabled(enabled);
+        for (int index = 0; index < binding.entryCategoryGroup.getChildCount(); index++) {
+            binding.entryCategoryGroup.getChildAt(index).setEnabled(enabled);
+        }
+    }
+
+    private void populateEntry(LedgerEntry entry) {
+        selectedType = entry.getType();
+        selectedCategory = entry.getCategory();
+        selectedDate = entry.getEntryDate();
+        renderTypeSelection();
+        renderCategories(selectedCategory);
+        binding.amountInput.setText(formatAmountInput(entry.getAmountCents()));
+        binding.dateInput.setText(selectedDate);
+        binding.noteInput.setText(entry.getNote());
+        formReady = true;
+    }
+
+    private void confirmDelete() {
+        if (editingEntryId <= 0 || !binding.deleteEntryButton.isEnabled()) {
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.confirm_delete_title)
+                .setMessage(R.string.confirm_delete_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete_entry, (dialog, which) -> viewModel.delete(editingEntryId))
+                .show();
+    }
+
+    private void finishWithOperation(String operation, long entryId) {
         Intent result = new Intent();
-        result.putExtra(EXTRA_OPERATION, OPERATION_CREATED);
+        result.putExtra(EXTRA_OPERATION, operation);
         result.putExtra(EXTRA_ENTRY_ID, entryId);
-        setResult(RESULT_OK, result);
-        Toast.makeText(this, R.string.entry_save_success, Toast.LENGTH_SHORT).show();
+        boolean missing = OPERATION_MISSING.equals(operation);
+        setResult(missing ? RESULT_ENTRY_MISSING : RESULT_OK, result);
+        int message;
+        switch (operation) {
+            case OPERATION_MISSING:
+                message = R.string.record_missing;
+                break;
+            case OPERATION_DELETED:
+                message = R.string.delete_success;
+                break;
+            case OPERATION_UPDATED:
+                message = R.string.entry_update_success;
+                break;
+            default:
+                message = R.string.entry_save_success;
+                break;
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
         finish();
     }
 
-    private void showSaveError() {
-        if (isFinishing() || isDestroyed() || binding == null) {
-            return;
-        }
-        binding.saveEntryButton.setEnabled(true);
-        Toast.makeText(this, R.string.entry_save_error, Toast.LENGTH_SHORT).show();
+    private static String formatAmountInput(long amountCents) {
+        return String.format(Locale.US, "%d.%02d", amountCents / 100, amountCents % 100);
     }
 
     @Nullable
@@ -230,15 +343,4 @@ public class EntryFormActivity extends AppCompatActivity {
         return new SimpleDateFormat(DATE_FORMAT, Locale.US).format(Calendar.getInstance().getTime());
     }
 
-    private static boolean contains(String[] values, String target) {
-        if (target == null) {
-            return false;
-        }
-        for (String value : values) {
-            if (value.equals(target)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

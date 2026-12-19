@@ -127,6 +127,34 @@ public class SqliteLedgerRepositoryInstrumentedTest {
                 "food", "2026-06-18", null));
     }
 
+    @Test
+    public void returnsFalseWhenUpdatingMissingId() {
+        LedgerEntry missingEntry = new LedgerEntry(98765, TransactionType.EXPENSE, 1850,
+                "food", "2026-06-18", "不存在的记录");
+
+        assertFalse(repository.updateEntry(missingEntry));
+    }
+
+    @Test
+    public void requeryReflectsCrossMonthEditAndDeletion() {
+        long id = repository.insertEntry(entry(TransactionType.EXPENSE, 1850, "food", "2026-06-18"));
+        LedgerFilter juneFood = new LedgerFilter("2026-06", null, "food");
+        LedgerFilter julyTransport = new LedgerFilter("2026-07", null, "transport");
+        assertEquals(1, repository.getEntries(juneFood).size());
+
+        assertTrue(repository.updateEntry(new LedgerEntry(id, TransactionType.EXPENSE, 2000,
+                "transport", "2026-07-01", null)));
+        assertTrue(repository.getEntries(juneFood).isEmpty());
+        assertEquals(1, repository.getEntries(julyTransport).size());
+        assertEquals(id, repository.getEntries(julyTransport).get(0).getId());
+        assertEquals(0, repository.getMonthlySummary("2026-06").getExpenseCents());
+        assertEquals(2000, repository.getMonthlySummary("2026-07").getExpenseCents());
+
+        assertTrue(repository.deleteEntry(id));
+        assertTrue(repository.getEntries(julyTransport).isEmpty());
+        assertEquals(0, repository.getMonthlySummary("2026-07").getExpenseCents());
+    }
+
     private static LedgerEntry entry(TransactionType type, long amount, String category, String date) {
         return new LedgerEntry(0, type, amount, category, date, null);
     }

@@ -25,21 +25,19 @@
 | `res/layout/item_ledger_entry.xml` | 单条流水外观 |
 | `res/values/strings.xml` | 首页标题、摘要、筛选和空状态文案 |
 | `res/values/styles.xml` | 首页类别筛选 Chip 的最小触控尺寸 |
-| `res/layout/activity_entry_form.xml` | 新增流水表单，View Binding 生成控件访问类 |
+| `res/layout/activity_entry_form.xml` | 新增及编辑共用表单，编辑时提供删除入口 |
 | `res/layout/activity_monthly_report.xml` | 月报页面入口 |
 
 ## 数据约定
 
 SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。按日期建立索引。
 
-页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成当月流水查询、月份切换、类别筛选、稳定 ID 的 DiffUtil 列表更新和空状态。新增表单经显式 Intent 接收可选日期，使用 DatePicker、收支类型对应的受控类别、金额和备注校验，通过 SqliteLedgerRepository 写入。写入成功后通过 Activity Result 返回操作类型和新记录 ID，首页重查当前列表并定位到该记录所属月份。SQLite 金额始终以整数分映射。编辑删除、月报及日期筛选仍待后续阶段实现。
+新增与编辑共用 `EntryFormActivity`。显式 Intent 在新增时传入可选日期，在编辑时只传流水 ID。`EntryFormViewModel` 在后台通过 `LedgerRepository` 回查、保存或删除流水，并在配置变更时保留任务结果。表单区分操作成功与记录已不存在，并通过 Activity Result 回传操作类型及流水 ID。
+
+编辑、删除或记录失效后，`LedgerFragment` 保留当前月份和类别，重查列表并用 DiffUtil 更新。同时通过仓库独立查询所选整月的收入、支出与结余。查询失败时显示错误提示和不可用金额。
 
 ## 建议后续实施顺序
 
-1. 用 Intent extras 传递日期或流水 ID，接通表单页面返回结果。
-2. 实现仓库和 SQLite 查询，将当月流水按日期加载至首页 RecyclerView。
-3. 实现新增、更新和删除，在成功返回后重查列表并更新摘要。
-4. 接入日期和类别筛选，再加入月度收入、支出和结余汇总。
-5. 补足输入校验、删除确认、空状态和数据库升级迁移。
-
-目前这些页面和类只建立清晰的后续接口。CRUD、Intent 参数、筛选逻辑、汇总查询及迁移升级尚未实现。
+1. 接入日期和类别组合筛选。
+2. 实现月报页面和支出分类统计。
+3. 补足生命周期与迁移验收，完成端到端设备验证。
