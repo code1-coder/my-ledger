@@ -2,6 +2,10 @@
     <string name="app_name">个人记账本</string>
     <string name="ledger_title">个人记账本</string>
     <string name="add_entry">记一笔</string>
+    <string name="nav_ledger">流水</string>
+    <string name="nav_add">＋ 记一笔</string>
+    <string name="nav_report">统计</string>
+    <string name="clear_entry">清空</string>
     <string name="previous_month">上一个月</string>
     <string name="next_month">下一个月</string>
     <string name="previous_month_symbol">‹</string>
@@ -12,6 +16,8 @@
     <string name="open_monthly_report">月报</string>
     <string name="monthly_report_title">月度统计</string>
     <string name="report_back_to_ledger">返回流水</string>
+    <string name="report_income_label">收入</string>
+    <string name="report_expense_label">支出</string>
     <string name="report_expense_breakdown">支出构成</string>
     <string name="report_expense_detail">%1$s · %2$s%%</string>
     <string name="report_no_expenses">本月暂无支出</string>
@@ -22,6 +28,7 @@
     <string name="ledger_expense_unavailable">支出  —</string>
     <string name="zero_amount">¥0.00</string>
     <string name="ledger_section_title">收支记录</string>
+    <string name="ledger_date_group">%1$s    %2$d 笔</string>
     <string name="category_filter_description">按类别筛选</string>
     <string name="category_all">全部</string>
     <string name="ledger_date_filter_all">日期：整月</string>
@@ -37,7 +44,8 @@
     <string name="ledger_retry">重新加载</string>
     <string name="expense_type">支出</string>
     <string name="income_type">收入</string>
-    <string name="amount_hint">金额</string>
+    <string name="amount_hint">金额（元）</string>
+    <string name="amount_placeholder">0.00</string>
     <string name="category_hint">类别</string>
     <string name="date_hint">日期</string>
     <string name="note_hint">备注（选填）</string>

@@ -5,8 +5,9 @@
     android:gravity="center_vertical"
     android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp"
+    android:background="@drawable/ledger_row_background"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
     android:paddingVertical="8dp">
 
     <LinearLayout
@@ -20,6 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/date_placeholder"
+            android:textColor="@color/ledger_muted"
             android:textAppearance="?attr/textAppearanceLabelMedium" />
 
         <TextView
@@ -28,6 +30,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/category_placeholder"
+            android:textColor="@color/ledger_ink"
             android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textStyle="bold" />
 
@@ -36,6 +39,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/note_placeholder"
+            android:textColor="@color/ledger_muted"
             android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
 
@@ -45,6 +49,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
         android:text="@string/zero_amount"
+        android:textColor="@color/ledger_expense"
         android:textAppearance="?attr/textAppearanceTitleMedium"
         android:textStyle="bold" />
 </LinearLayout>

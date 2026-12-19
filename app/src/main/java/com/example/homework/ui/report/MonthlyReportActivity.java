@@ -1,6 +1,7 @@
 package com.example.homework.ui.report;
 
 import android.database.SQLException;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
@@ -16,6 +17,7 @@ import com.example.homework.model.MonthlyReport;
 import com.example.homework.model.MonthlySummary;
 import com.example.homework.ui.LedgerDisplay;
 import com.example.homework.ui.LedgerMonth;
+import com.example.homework.ui.entry.EntryFormActivity;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -51,15 +53,28 @@ public class MonthlyReportActivity extends AppCompatActivity {
         binding.reportPreviousMonthButton.setOnClickListener(view -> changeMonth(-1));
         binding.reportNextMonthButton.setOnClickListener(view -> changeMonth(1));
         binding.reportRetryButton.setOnClickListener(view -> loadReport());
+        binding.bottomNavigation.navLedgerButton.setOnClickListener(view -> finish());
+        binding.bottomNavigation.navAddButton.setOnClickListener(view ->
+                startActivity(new Intent(this, EntryFormActivity.class)));
+        binding.bottomNavigation.navReportButton.setOnClickListener(view -> { });
+        binding.bottomNavigation.navReportButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(getColor(R.color.ledger_wash)));
         binding.reportIncomeBar.setMax(FULL_BAR);
         binding.reportExpenseBar.setMax(FULL_BAR);
-        loadReport();
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_MONTH, selectedMonth);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (binding != null && repository != null) {
+            loadReport();
+        }
     }
 
     @Override
@@ -79,7 +94,7 @@ public class MonthlyReportActivity extends AppCompatActivity {
     private void loadReport() {
         String month = selectedMonth;
         int version = ++queryVersion;
-        binding.reportMonthLabel.setText(month);
+        binding.reportMonthLabel.setText(LedgerMonth.display(month));
         binding.reportContent.setVisibility(View.GONE);
         binding.reportRetryButton.setVisibility(View.GONE);
         binding.reportStatus.setText(R.string.report_loading);

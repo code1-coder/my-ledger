@@ -1,23 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:background="@color/ledger_page"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="24dp">
 
-        <TextView
-            android:id="@+id/entry_form_title"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/add_entry"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/entry_form_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/add_entry"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clear_entry_button"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:text="@string/clear_entry"
+                android:textColor="@color/ledger_accent" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/entry_form_progress"
@@ -50,16 +76,18 @@
             android:id="@+id/type_toggle_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             app:checkedButton="@id/expense_type_button"
             app:selectionRequired="true"
             app:singleSelection="true">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/expense_type_button"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Homework.EntryTypeButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:backgroundTint="@color/ledger_wash"
+                android:textColor="@color/ledger_ink"
                 android:layout_weight="1"
                 android:minHeight="48dp"
                 android:saveEnabled="false"
@@ -67,7 +95,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/income_type_button"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Homework.EntryTypeButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -80,9 +108,8 @@
             android:id="@+id/amount_input_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:hint="@string/amount_hint"
-            app:prefixText="¥">
+            android:layout_marginTop="12dp"
+            android:hint="@string/amount_hint">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/amount_input"
@@ -90,6 +117,9 @@
                 android:layout_height="wrap_content"
                 android:imeOptions="actionNext"
                 android:inputType="numberDecimal"
+                android:hint="@string/amount_placeholder"
+                android:backgroundTint="@color/ledger_wash"
+                android:textColor="@color/ledger_ink"
                 android:saveEnabled="false"
                 android:singleLine="true" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -97,23 +127,31 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="12dp"
             android:text="@string/category_hint"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/entry_category_group"
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/entry_category_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+            android:layout_marginTop="2dp"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/entry_category_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:backgroundTint="@color/ledger_wash"
+                android:textColor="@color/ledger_ink" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/date_input_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             android:hint="@string/date_hint">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -123,6 +161,8 @@
                 android:clickable="true"
                 android:focusable="false"
                 android:inputType="none"
+                android:backgroundTint="@color/ledger_wash"
+                android:textColor="@color/ledger_ink"
                 android:saveEnabled="false"
                 android:maxLength="10" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -131,7 +171,7 @@
             android:id="@+id/note_input_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             android:hint="@string/note_hint"
             app:counterEnabled="true"
             app:counterMaxLength="50">
@@ -140,6 +180,8 @@
                 android:id="@+id/note_input"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:backgroundTint="@color/ledger_wash"
+                android:textColor="@color/ledger_ink"
                 android:imeOptions="actionDone"
                 android:inputType="textCapSentences|textMultiLine"
                 android:saveEnabled="false"
@@ -160,8 +202,9 @@
             android:id="@+id/save_entry_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="16dp"
             android:minHeight="48dp"
             android:text="@string/save_entry" />
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</LinearLayout>

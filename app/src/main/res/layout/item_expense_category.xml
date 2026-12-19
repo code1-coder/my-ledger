@@ -19,7 +19,8 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textColor="@color/ledger_ink" />
 
         <TextView
             android:id="@+id/expense_category_detail"
@@ -27,7 +28,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="2"
             android:gravity="end"
-            android:textAppearance="?attr/textAppearanceBodyMedium" />
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="@color/ledger_ink"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -36,6 +39,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:importantForAccessibility="no"
-        app:trackCornerRadius="3dp"
-        app:trackThickness="6dp" />
+        app:indicatorColor="@color/ledger_accent"
+        app:trackColor="#CCDCDD"
+        app:trackCornerRadius="4dp"
+        app:trackThickness="8dp" />
 </LinearLayout>

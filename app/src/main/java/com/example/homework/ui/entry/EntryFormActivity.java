@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -17,11 +18,12 @@ import com.example.homework.R;
 import com.example.homework.databinding.ActivityEntryFormBinding;
 import com.example.homework.model.LedgerEntry;
 import com.example.homework.model.TransactionType;
-import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** 新增与编辑共用的表单，通过 Activity Result 返回操作类型和流水 ID。 */
@@ -60,6 +62,7 @@ public class EntryFormActivity extends AppCompatActivity {
     private long editingEntryId;
     private boolean formReady;
     private boolean renderingType;
+    private List<String> categoryIds = new ArrayList<>();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -87,8 +90,12 @@ public class EntryFormActivity extends AppCompatActivity {
             binding.noteInput.setText(savedInstanceState.getString(STATE_NOTE));
         }
 
-        binding.dateInput.setText(selectedDate);
+        binding.dateInput.setText(displayDate(selectedDate));
+        binding.clearEntryButton.setVisibility(editingEntryId > 0 ? View.GONE : View.VISIBLE);
+        binding.clearEntryButton.setOnClickListener(view -> clearForm());
         binding.dateInput.setOnClickListener(view -> showDatePicker());
+        binding.entryCategoryInput.setOnItemClickListener((parent, view, position, id) ->
+                selectedCategory = categoryIds.get(position));
         binding.typeToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked && !renderingType) {
                 selectedType = checkedId == R.id.income_type_button
@@ -140,51 +147,52 @@ public class EntryFormActivity extends AppCompatActivity {
         renderingType = false;
     }
 
+    private void clearForm() {
+        if (editingEntryId > 0 || !formReady) {
+            return;
+        }
+        selectedType = TransactionType.EXPENSE;
+        selectedCategory = "food";
+        selectedDate = today();
+        binding.amountInput.setText("");
+        binding.noteInput.setText("");
+        binding.dateInput.setText(displayDate(selectedDate));
+        binding.amountInputLayout.setError(null);
+        binding.noteInputLayout.setError(null);
+        binding.dateInputLayout.setError(null);
+        renderTypeSelection();
+        renderCategories(selectedCategory);
+    }
+
     private void renderCategories(String preferredCategory) {
-        binding.entryCategoryGroup.setOnCheckedStateChangeListener(null);
-        binding.entryCategoryGroup.removeAllViews();
-        String[] categoryIds = selectedType == TransactionType.INCOME
+        String[] ids = selectedType == TransactionType.INCOME
                 ? new String[]{"salary", "bonus", "other"}
                 : new String[]{"food", "transport", "learning", "shopping", "daily", "other"};
-        String[] categoryNames = selectedType == TransactionType.INCOME
+        String[] names = selectedType == TransactionType.INCOME
                 ? new String[]{getString(R.string.category_salary), getString(R.string.category_bonus),
                         getString(R.string.category_other)}
                 : new String[]{getString(R.string.category_food), getString(R.string.category_transport),
                         getString(R.string.category_learning), getString(R.string.category_shopping),
                         getString(R.string.category_daily), getString(R.string.category_other)};
 
-        String categoryToCheck = preferredCategory == null ? categoryIds[0] : preferredCategory;
-        selectedCategory = categoryToCheck;
-        int checkedViewId = View.NO_ID;
-        for (int index = 0; index < categoryIds.length; index++) {
-            int chipId = addCategoryChip(categoryIds[index], categoryNames[index]);
-            if (categoryIds[index].equals(categoryToCheck)) {
-                checkedViewId = chipId;
-            }
+        categoryIds = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int index = 0; index < ids.length; index++) {
+            categoryIds.add(ids[index]);
+            labels.add(names[index]);
         }
-        if (checkedViewId == View.NO_ID) {
-            // 保留旧账使用的类别，用户可以在编辑时主动更换。
-            checkedViewId = addCategoryChip(categoryToCheck, categoryToCheck);
+        if (preferredCategory != null && !categoryIds.contains(preferredCategory)) {
+            categoryIds.add(preferredCategory);
+            labels.add(com.example.homework.ui.LedgerDisplay.categoryName(this, preferredCategory));
         }
-        binding.entryCategoryGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (!checkedIds.isEmpty()) {
-                View checkedView = group.findViewById(checkedIds.get(0));
-                Object category = checkedView == null ? null : checkedView.getTag();
-                selectedCategory = category instanceof String ? (String) category : null;
-            }
-        });
-        binding.entryCategoryGroup.check(checkedViewId);
-    }
-
-    private int addCategoryChip(String categoryId, String label) {
-        Chip chip = new Chip(this);
-        chip.setId(View.generateViewId());
-        chip.setText(label);
-        chip.setCheckable(true);
-        chip.setMinHeight((int) (48 * getResources().getDisplayMetrics().density + 0.5f));
-        chip.setTag(categoryId);
-        binding.entryCategoryGroup.addView(chip);
-        return chip.getId();
+        binding.entryCategoryInput.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_list_item_1, labels));
+        int selectedIndex = categoryIds.indexOf(preferredCategory);
+        if (selectedIndex < 0) {
+            selectedIndex = 0;
+        }
+        selectedCategory = categoryIds.get(selectedIndex);
+        binding.entryCategoryInput.setText(labels.get(selectedIndex), false);
     }
 
     private void showDatePicker() {
@@ -199,7 +207,7 @@ public class EntryFormActivity extends AppCompatActivity {
                     selected.set(year, month, dayOfMonth);
                     selectedDate = new SimpleDateFormat(DATE_FORMAT, Locale.US)
                             .format(selected.getTime());
-                    binding.dateInput.setText(selectedDate);
+                    binding.dateInput.setText(displayDate(selectedDate));
                     binding.dateInputLayout.setError(null);
                 }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH));
@@ -288,15 +296,14 @@ public class EntryFormActivity extends AppCompatActivity {
     }
 
     private void setFormEnabled(boolean enabled) {
+        binding.clearEntryButton.setEnabled(enabled);
         binding.saveEntryButton.setEnabled(enabled);
         binding.deleteEntryButton.setEnabled(enabled);
         binding.typeToggleGroup.setEnabled(enabled);
         binding.amountInput.setEnabled(enabled);
         binding.dateInput.setEnabled(enabled);
         binding.noteInput.setEnabled(enabled);
-        for (int index = 0; index < binding.entryCategoryGroup.getChildCount(); index++) {
-            binding.entryCategoryGroup.getChildAt(index).setEnabled(enabled);
-        }
+        binding.entryCategoryInput.setEnabled(enabled);
     }
 
     private void populateEntry(LedgerEntry entry) {
@@ -306,7 +313,7 @@ public class EntryFormActivity extends AppCompatActivity {
         renderTypeSelection();
         renderCategories(selectedCategory);
         binding.amountInput.setText(formatAmountInput(entry.getAmountCents()));
-        binding.dateInput.setText(selectedDate);
+        binding.dateInput.setText(displayDate(selectedDate));
         binding.noteInput.setText(entry.getNote());
         formReady = true;
     }
@@ -351,6 +358,10 @@ public class EntryFormActivity extends AppCompatActivity {
 
     private static String formatAmountInput(long amountCents) {
         return String.format(Locale.US, "%d.%02d", amountCents / 100, amountCents % 100);
+    }
+
+    private static String displayDate(String date) {
+        return date == null ? "" : date.replace('-', '/');
     }
 
     @Nullable

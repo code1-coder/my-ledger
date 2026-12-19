@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.homework.databinding.ItemLedgerEntryBinding;
+import com.example.homework.R;
 import com.example.homework.model.LedgerEntry;
 import com.example.homework.model.TransactionType;
 import com.example.homework.ui.LedgerDisplay;
@@ -15,6 +16,8 @@ import com.example.homework.ui.LedgerDisplay;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 /** 流水列表适配器，只负责绑定记录并将稳定 ID 的点击事件交给页面。 */
 public class LedgerEntryAdapter
@@ -53,12 +56,23 @@ public class LedgerEntryAdapter
     @Override
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
         LedgerEntry entry = entries.get(position);
-        holder.binding.dateLabel.setText(entry.getEntryDate());
+        boolean firstEntryForDate = position == 0 || !entry.getEntryDate().equals(
+                entries.get(position - 1).getEntryDate());
+        holder.binding.dateLabel.setVisibility(firstEntryForDate ? android.view.View.VISIBLE
+                : android.view.View.GONE);
+        if (firstEntryForDate) {
+            holder.binding.dateLabel.setText(holder.binding.getRoot().getContext().getString(
+                    R.string.ledger_date_group, formatDate(entry.getEntryDate()),
+                    countEntriesForDate(position, entry.getEntryDate())));
+        }
         holder.binding.categoryLabel.setText(LedgerDisplay.categoryName(
                 holder.binding.getRoot().getContext(), entry.getCategory()));
         holder.binding.noteLabel.setText(entry.getNote() == null || entry.getNote().trim().isEmpty()
                 ? "" : entry.getNote());
         holder.binding.amountLabel.setText(formatAmount(entry));
+        holder.binding.amountLabel.setTextColor(holder.binding.getRoot().getContext().getColor(
+                entry.getType() == TransactionType.INCOME
+                        ? R.color.ledger_income : R.color.ledger_expense));
         holder.binding.getRoot().setOnClickListener(view -> clickListener.onEntryClick(entry.getId()));
     }
 
@@ -77,6 +91,24 @@ public class LedgerEntryAdapter
         long cents = entry.getAmountCents() % 100;
         String sign = entry.getType() == TransactionType.INCOME ? "+" : "-";
         return String.format(Locale.US, "%s¥%d.%02d", sign, yuan, cents);
+    }
+
+    private static String formatDate(String entryDate) {
+        try {
+            Date date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(entryDate);
+            return new SimpleDateFormat("M月d日", Locale.CHINA).format(date);
+        } catch (java.text.ParseException exception) {
+            return entryDate;
+        }
+    }
+
+    private int countEntriesForDate(int start, String date) {
+        int count = 0;
+        for (int index = start; index < entries.size()
+                && date.equals(entries.get(index).getEntryDate()); index++) {
+            count++;
+        }
+        return count;
     }
 
     public static final class EntryViewHolder extends RecyclerView.ViewHolder {

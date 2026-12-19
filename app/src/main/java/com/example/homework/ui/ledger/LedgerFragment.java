@@ -323,7 +323,7 @@ public class LedgerFragment extends Fragment {
     }
 
     private void renderDateFilter() {
-        headerBinding.monthLabel.setText(currentMonth);
+        headerBinding.monthLabel.setText(LedgerMonth.display(currentMonth));
         filtersBinding.dateFilterButton.setText(selectedDate == null
                 ? getString(R.string.ledger_date_filter_all)
                 : getString(R.string.ledger_date_filter_selected, selectedDate));
@@ -334,6 +334,24 @@ public class LedgerFragment extends Fragment {
         Intent intent = new Intent(requireContext(), EntryFormActivity.class);
         intent.putExtra(EntryFormActivity.EXTRA_ENTRY_DATE, selectedDate == null ? today() : selectedDate);
         entryFormLauncher.launch(intent);
+    }
+
+    /** 底部主导航沿用 Fragment 的 Activity Result 通道打开表单。 */
+    public void openAddEntryFromNavigation() {
+        openAddEntry();
+    }
+
+    /** 月报入口使用首页当前选择的月份。 */
+    public void openReportFromNavigation() {
+        startActivity(new Intent(requireContext(), MonthlyReportActivity.class)
+                .putExtra(MonthlyReportActivity.EXTRA_MONTH, currentMonth));
+    }
+
+    /** 从月报或表单返回首页时同步最新流水和整月摘要。 */
+    public void refreshFromNavigation() {
+        if (binding != null) {
+            loadEntries();
+        }
     }
 
     private void openEditEntry(long entryId) {

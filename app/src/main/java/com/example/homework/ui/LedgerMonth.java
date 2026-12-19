@@ -27,4 +27,10 @@ public final class LedgerMonth {
         calendar.add(Calendar.MONTH, offset);
         return new SimpleDateFormat("yyyy-MM", Locale.US).format(calendar.getTime());
     }
+
+    /** 仅用于页面展示，查询参数仍保留 yyyy-MM。 */
+    public static String display(String month) {
+        String[] parts = month.split("-");
+        return Integer.parseInt(parts[0]) + "年" + Integer.parseInt(parts[1]) + "月";
+    }
 }

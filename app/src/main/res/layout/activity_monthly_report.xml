@@ -1,15 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:background="@color/ledger_page"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="20dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -32,6 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
+                android:visibility="gone"
                 android:text="@string/report_back_to_ledger" />
         </LinearLayout>
 
@@ -91,15 +102,15 @@
             android:id="@+id/report_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:orientation="vertical"
             android:visibility="gone">
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                app:cardCornerRadius="16dp"
+                app:cardBackgroundColor="@color/ledger_hero"
+                app:cardCornerRadius="18dp"
                 app:strokeWidth="0dp">
 
                 <LinearLayout
@@ -113,23 +124,37 @@
                         android:layout_height="wrap_content"
                         android:text="@string/monthly_balance"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnPrimaryContainer" />
+                        android:textColor="@color/ledger_hero_muted" />
 
                     <TextView
                         android:id="@+id/report_balance_amount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceHeadlineMedium"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textAppearance="?attr/textAppearanceDisplaySmall"
+                        android:textColor="@color/white"
                         android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/report_income_amount"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
-                        android:textColor="?attr/colorOnPrimaryContainer" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/report_income_label"
+                            android:textColor="@color/white" />
+
+                        <TextView
+                            android:id="@+id/report_income_amount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/white"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <com.google.android.material.progressindicator.LinearProgressIndicator
                         android:id="@+id/report_income_bar"
@@ -137,16 +162,32 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:importantForAccessibility="no"
+                        app:indicatorColor="@color/ledger_hero_muted"
+                        app:trackColor="#668E8782"
                         app:trackCornerRadius="3dp"
                         app:trackThickness="6dp" />
 
-                    <TextView
-                        android:id="@+id/report_expense_amount"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
-                        android:textColor="?attr/colorOnPrimaryContainer" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/report_expense_label"
+                            android:textColor="@color/white" />
+
+                        <TextView
+                            android:id="@+id/report_expense_amount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/white"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <com.google.android.material.progressindicator.LinearProgressIndicator
                         android:id="@+id/report_expense_bar"
@@ -154,7 +195,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:importantForAccessibility="no"
-                        app:indicatorColor="?attr/colorTertiary"
+                        app:indicatorColor="@color/ledger_accent"
+                        app:trackColor="#668E8782"
                         app:trackCornerRadius="3dp"
                         app:trackThickness="6dp" />
                 </LinearLayout>
@@ -184,4 +226,9 @@
                 android:orientation="vertical" />
         </LinearLayout>
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+
+    <include
+        android:id="@+id/bottom_navigation"
+        layout="@layout/bottom_navigation" />
+</LinearLayout>

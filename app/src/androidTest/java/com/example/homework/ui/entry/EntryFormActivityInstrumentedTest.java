@@ -147,7 +147,7 @@ public class EntryFormActivityInstrumentedTest {
         onView(withTagValue(is((Object) "bonus"))).check(matches(isChecked()));
         onView(withId(R.id.amount_input)).check(matches(withText("20.25")));
         onView(withId(R.id.note_input)).check(matches(withText("待保存备注")));
-        onView(withId(R.id.date_input)).check(matches(withText("2026-06-18")));
+                onView(withId(R.id.date_input)).check(matches(withText("2026/06/18")));
     }
 
     private static void awaitFormError(ActivityScenario<EntryFormActivity> scenario) {

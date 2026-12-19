@@ -2,4 +2,18 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="ledger_page">#E6EEF0</color>
+    <color name="ledger_ink">#152F34</color>
+    <color name="ledger_muted">#51696F</color>
+    <color name="ledger_line">#D7E5E5</color>
+    <color name="ledger_wash">#E9F4F2</color>
+    <color name="ledger_accent">#066251</color>
+    <color name="ledger_hero">#105449</color>
+    <color name="ledger_hero_muted">#CCede5</color>
+    <color name="ledger_income">#106347</color>
+    <color name="ledger_expense">#9A3E2B</color>
+    <color name="entry_type_unselected_background">#E9F4F2</color>
+    <color name="entry_type_unselected_text">#152F34</color>
+    <color name="entry_type_selected_background">#126B58</color>
+    <color name="entry_type_selected_text">#FFFFFFFF</color>
 </resources>

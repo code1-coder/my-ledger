@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:background="@color/ledger_page"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
     android:paddingBottom="8dp">
@@ -13,7 +14,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:contentDescription="@string/monthly_summary"
+        app:cardBackgroundColor="@color/ledger_hero"
         app:cardCornerRadius="16dp"
+        app:strokeWidth="0dp"
         app:cardUseCompatPadding="true">
 
         <LinearLayout
@@ -26,6 +29,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/monthly_balance"
+                android:textColor="@color/ledger_hero_muted"
                 android:textAppearance="?attr/textAppearanceBodyMedium" />
 
             <LinearLayout
@@ -40,7 +44,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/ledger_amount_unavailable"
-                    android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                    android:textAppearance="?attr/textAppearanceDisplaySmall"
+                    android:textColor="@color/white"
                     android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
@@ -49,6 +54,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
+                    android:visibility="gone"
+                    android:textColor="@color/white"
                     android:text="@string/open_monthly_report" />
             </LinearLayout>
 
@@ -64,6 +71,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/ledger_income_unavailable"
+                    android:textColor="@color/ledger_hero_muted"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                 <TextView
@@ -73,6 +81,7 @@
                     android:layout_weight="1"
                     android:gravity="end"
                     android:text="@string/ledger_expense_unavailable"
+                    android:textColor="@color/ledger_hero_muted"
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
             </LinearLayout>
         </LinearLayout>

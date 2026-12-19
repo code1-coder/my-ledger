@@ -62,14 +62,14 @@ public class LedgerFilterInstrumentedTest {
                 onView(withId(R.id.balance_amount)).check(matches(withText(R.string.ledger_amount_unavailable)));
                 onView(withId(R.id.amount_label)).check(doesNotExist());
 
-                onView(withId(R.id.open_report_button)).perform(click());
+                onView(withId(R.id.nav_report_button)).perform(click());
                 awaitVisibleText(R.id.report_status, context.getString(R.string.report_load_error));
                 onView(withId(R.id.report_content)).check(matches(not(isDisplayed())));
                 repository.deleteEntry(secondId);
                 onView(withId(R.id.report_retry_button)).perform(click());
                 assertReport("2040-04", "¥-92233720368547758.07", "¥0.00", "¥92233720368547758.07");
 
-                onView(withId(R.id.report_back_button)).perform(click());
+                onView(withId(R.id.nav_ledger_button)).perform(click());
                 awaitLedgerFocus(scenario);
                 onView(withId(R.id.ledger_retry_button)).perform(click());
                 awaitLedger(scenario, "¥-92233720368547758.07", firstId);
@@ -95,8 +95,8 @@ public class LedgerFilterInstrumentedTest {
 
             try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
                 selectDate(2036, 6, 18);
-                onView(withId(R.id.add_entry_button)).perform(click());
-                onView(withId(R.id.date_input)).perform(scrollTo()).check(matches(withText("2036-06-18")));
+                onView(withId(R.id.nav_add_button)).perform(click());
+                onView(withId(R.id.date_input)).perform(scrollTo()).check(matches(withText("2036/06/18")));
                 onView(withId(R.id.amount_input)).perform(scrollTo(), replaceText("18.50"));
                 onView(withId(R.id.note_input)).perform(scrollTo(), replaceText("月报午餐"));
                 onView(withId(R.id.save_entry_button)).perform(scrollTo(), click());
@@ -118,7 +118,7 @@ public class LedgerFilterInstrumentedTest {
                 onView(withText("午餐演示")).check(matches(isDisplayed()));
                 assertEquals("午餐演示", repository.getEntry(ids[1]).getNote());
 
-                onView(withId(R.id.open_report_button)).perform(click());
+                onView(withId(R.id.nav_report_button)).perform(click());
                 assertReport("2036-06", "¥2197.00", "¥2300.00", "¥103.00");
                 onView(allOf(withId(R.id.expense_category_detail), withText("¥84.50 · 82%")))
                         .perform(scrollTo()).check(matches(isDisplayed()));
@@ -128,7 +128,7 @@ public class LedgerFilterInstrumentedTest {
                 onView(withId(R.id.report_next_month_button)).perform(scrollTo(), click());
                 assertReport("2036-07", "¥0.00", "¥0.00", "¥0.00");
                 onView(withId(R.id.report_no_expenses)).perform(scrollTo()).check(matches(isDisplayed()));
-                onView(withId(R.id.report_back_button)).perform(scrollTo(), click());
+                onView(withId(R.id.nav_ledger_button)).perform(click());
                 awaitLedgerFocus(scenario);
                 awaitLedger(scenario, "¥2197.00", ids[1]);
 
@@ -141,7 +141,7 @@ public class LedgerFilterInstrumentedTest {
                 onView(withId(android.R.id.button1)).perform(click());
                 awaitLedger(scenario, "¥2215.50");
 
-                onView(withId(R.id.open_report_button)).perform(click());
+                onView(withId(R.id.nav_report_button)).perform(click());
                 assertReport("2036-06", "¥2215.50", "¥2300.00", "¥84.50");
                 onView(allOf(withId(R.id.expense_category_detail), withText("¥84.50 · 100%")))
                         .perform(scrollTo()).check(matches(isDisplayed()));
@@ -172,7 +172,7 @@ public class LedgerFilterInstrumentedTest {
             try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
                 onView(withId(R.id.food_category_chip)).perform(click());
                 selectDate(2032, 2, 29);
-                onView(withId(R.id.month_label)).check(matches(withText("2032-02")));
+                onView(withId(R.id.month_label)).check(matches(withText("2032年2月")));
                 awaitLedger(scenario, "¥5.00", ids[1]);
 
                 scenario.recreate();
@@ -181,8 +181,8 @@ public class LedgerFilterInstrumentedTest {
                         context.getString(R.string.ledger_date_filter_selected, "2032-02-29"))));
                 awaitLedger(scenario, "¥5.00", ids[1]);
 
-                onView(withId(R.id.add_entry_button)).perform(click());
-                onView(withId(R.id.date_input)).check(matches(withText("2032-02-29")));
+                onView(withId(R.id.nav_add_button)).perform(click());
+                onView(withId(R.id.date_input)).check(matches(withText("2032/02/29")));
                 pressBack();
                 awaitLedgerFocus(scenario);
 
@@ -198,7 +198,7 @@ public class LedgerFilterInstrumentedTest {
 
                 onView(withId(R.id.food_category_chip)).perform(click());
                 onView(withId(R.id.next_month_button)).perform(click());
-                onView(withId(R.id.month_label)).check(matches(withText("2032-03")));
+                onView(withId(R.id.month_label)).check(matches(withText("2032年3月")));
                 onView(withId(R.id.date_filter_button)).check(matches(withText(R.string.ledger_date_filter_all)));
                 onView(withId(R.id.food_category_chip)).check(matches(isChecked()));
                 awaitLedger(scenario, "¥-4.00", ids[3]);
@@ -207,7 +207,7 @@ public class LedgerFilterInstrumentedTest {
                 awaitLedger(scenario, "¥-4.00");
                 onView(withId(R.id.empty_state)).check(matches(withText(R.string.empty_filtered_ledger)));
                 onView(withId(R.id.empty_state)).check(matches(isDisplayed()));
-                onView(withId(R.id.add_entry_button)).check(matches(isDisplayed()));
+                onView(withId(R.id.nav_add_button)).check(matches(isDisplayed()));
             }
         } finally {
             for (long id : ids) {
@@ -240,7 +240,8 @@ public class LedgerFilterInstrumentedTest {
 
     private static void assertReport(String month, String balance, String income, String expense) {
         Context context = ApplicationProvider.getApplicationContext();
-        onView(withId(R.id.report_month_label)).check(matches(withText(month)));
+        onView(withId(R.id.report_month_label)).check(matches(withText(
+                com.example.homework.ui.LedgerMonth.display(month))));
         awaitVisibleText(R.id.report_balance_amount, balance);
         onView(withId(R.id.report_income_amount)).check(matches(withText(
                 context.getString(R.string.ledger_income_amount, income))));

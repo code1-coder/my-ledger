@@ -22,6 +22,7 @@
 | `data/local` | SQLite 表定义和数据库版本 |
 | `model` | 跨页面和数据层共用的类型 |
 | `res/layout/fragment_ledger.xml` | 首页 RecyclerView |
+| `res/layout/bottom_navigation.xml` | 首页和月报共用的底部导航 |
 | `res/layout/header_ledger.xml` | 首页标题、记账入口和月份导航 |
 | `res/layout/summary_ledger.xml` | 月度摘要及月报入口 |
 | `res/layout/filters_ledger.xml` | 日期、类别筛选和查询状态 |
@@ -36,7 +37,7 @@
 
 SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。数据库版本 2 增加类别与日期复合索引，用于类别等值加日期范围的查询。新建库建立两个索引，版本 1 升级保留流水。升级 SQL 与版本号由 `SQLiteOpenHelper` 在同一事务中提交，任一步失败时回滚。
 
-新增与编辑共用 `EntryFormActivity`。显式 Intent 在新增时传入可选日期，在编辑时只传流水 ID。`EntryFormViewModel` 在后台通过 `LedgerRepository` 回查、保存或删除流水，并在配置变更时保留任务结果。表单区分操作成功与记录已不存在，并通过 Activity Result 回传操作类型及流水 ID。
+新增与编辑共用 `EntryFormActivity`。显式 Intent 在新增时传入可选日期，在编辑时只传流水 ID。`EntryFormViewModel` 在后台通过 `LedgerRepository` 回查、保存或删除流水，并在配置变更时保留任务结果。类别下拉列表根据收支类型提供对应类别。表单日期以斜线显示，提交到模型的日期仍为 `YYYY-MM-DD`。表单区分操作成功与记录已不存在，并通过 Activity Result 回传操作类型及流水 ID。
 
 编辑、删除或记录失效后，`LedgerFragment` 保留当前月份、日期和类别，重查列表并用 DiffUtil 更新。查询失败时显示错误提示和不可用金额，可重新加载当前条件。新增结果回查失败时保留待定位的流水 ID，重试或视图重建后用这个 ID 继续回查。
 
@@ -46,7 +47,7 @@ SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型�
 
 ## 首页滚动
 
-`LedgerFragment` 用 `ConcatAdapter` 将标题与月份导航、月度摘要、筛选及流水行放进同一个 RecyclerView。三个页头区域分别使用 `HeaderLedgerBinding`、`SummaryLedgerBinding` 和 `FiltersLedgerBinding` 绑定，避免放大字体时单个页头过高。页头有独立的负数 ID，流水行保留 SQLite 的正整数 ID，由 `LedgerEntryAdapter` 更新。Fragment 销毁视图时解除列表适配器并清除 Binding 引用。
+`LedgerFragment` 用 `ConcatAdapter` 将标题与月份导航、月度摘要、筛选及流水行放进同一个 RecyclerView。三个页头区域分别使用 `HeaderLedgerBinding`、`SummaryLedgerBinding` 和 `FiltersLedgerBinding` 绑定，避免放大字体时单个页头过高。页头有独立的负数 ID，流水行保留 SQLite 的正整数 ID，由 `LedgerEntryAdapter` 更新。同日流水首行显示中文日期及当日笔数。首页和月报共用 `bottom_navigation.xml`，新增入口通过首页 Fragment 的 Activity Result 启动表单，统计入口携带首页当前月份。Fragment 销毁视图时解除列表适配器并清除 Binding 引用。
 
 ## 月报查询与刷新
 
