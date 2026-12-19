@@ -44,6 +44,7 @@ public class LedgerFragment extends Fragment {
     private static final String STATE_MONTH = "ledger_month";
     private static final String STATE_DATE = "ledger_date";
     private static final String STATE_CATEGORY = "ledger_category";
+    private static final String STATE_CREATED_ENTRY_ID = "ledger_created_entry_id";
 
     private FragmentLedgerBinding binding;
     private LedgerEntryAdapter adapter;
@@ -55,6 +56,7 @@ public class LedgerFragment extends Fragment {
     private String currentMonth;
     private String selectedDate;
     private String selectedCategory;
+    private long pendingCreatedEntryId;
     private int queryVersion;
 
     @Override
@@ -65,6 +67,7 @@ public class LedgerFragment extends Fragment {
             currentMonth = savedInstanceState.getString(STATE_MONTH, currentMonth);
             selectedDate = savedInstanceState.getString(STATE_DATE);
             selectedCategory = savedInstanceState.getString(STATE_CATEGORY);
+            pendingCreatedEntryId = savedInstanceState.getLong(STATE_CREATED_ENTRY_ID);
         }
         entryFormLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -109,6 +112,7 @@ public class LedgerFragment extends Fragment {
             loadEntries();
         });
         binding.addEntryButton.setOnClickListener(view -> openAddEntry());
+        binding.ledgerRetryButton.setOnClickListener(view -> reloadCurrentView());
         binding.openReportButton.setOnClickListener(view -> startActivity(
                 new Intent(requireContext(), MonthlyReportActivity.class)
                         .putExtra(MonthlyReportActivity.EXTRA_MONTH, currentMonth)));
@@ -128,7 +132,7 @@ public class LedgerFragment extends Fragment {
                 loadEntries();
             }
         });
-        loadEntries();
+        reloadCurrentView();
     }
 
     @Override
@@ -137,25 +141,36 @@ public class LedgerFragment extends Fragment {
         outState.putString(STATE_MONTH, currentMonth);
         outState.putString(STATE_DATE, selectedDate);
         outState.putString(STATE_CATEGORY, selectedCategory);
+        outState.putLong(STATE_CREATED_ENTRY_ID, pendingCreatedEntryId);
     }
 
     @Override
     public void onDestroyView() {
-        super.onDestroyView();
+        queryVersion++;
+        binding.ledgerList.setAdapter(null);
         if (datePickerDialog != null) {
             datePickerDialog.dismiss();
             datePickerDialog = null;
         }
-        queryVersion++;
         queryExecutor.execute(repository::close);
         queryExecutor.shutdown();
         queryExecutor = null;
         repository = null;
         adapter = null;
         binding = null;
+        super.onDestroyView();
+    }
+
+    private void reloadCurrentView() {
+        if (pendingCreatedEntryId > 0) {
+            refreshAfterCreate(pendingCreatedEntryId);
+        } else {
+            loadEntries();
+        }
     }
 
     private void loadEntries() {
+        pendingCreatedEntryId = 0;
         if (binding == null || queryExecutor == null || repository == null) {
             return;
         }
@@ -163,6 +178,8 @@ public class LedgerFragment extends Fragment {
         LedgerFilter filter = new LedgerFilter(month, selectedDate, selectedCategory);
         LedgerRepository source = repository;
         int version = ++queryVersion;
+        showQueryStatus(R.string.ledger_loading, false);
+        showUnavailableAmounts();
         queryExecutor.execute(() -> {
             try {
                 List<LedgerEntry> entries = source.getEntries(filter);
@@ -184,17 +201,19 @@ public class LedgerFragment extends Fragment {
     }
 
     private void refreshAfterCreate(long entryId) {
+        pendingCreatedEntryId = entryId;
         if (queryExecutor == null || repository == null) {
             return;
         }
         LedgerRepository source = repository;
-        FragmentLedgerBinding currentBinding = binding;
-        int version = queryVersion;
+        int version = ++queryVersion;
+        showQueryStatus(R.string.ledger_loading, false);
+        showUnavailableAmounts();
         queryExecutor.execute(() -> {
             try {
                 LedgerEntry entry = source.getEntry(entryId);
                 mainHandler.post(() -> {
-                    if (binding != currentBinding || version != queryVersion) {
+                    if (version != queryVersion) {
                         return;
                     }
                     if (entry != null) {
@@ -211,7 +230,7 @@ public class LedgerFragment extends Fragment {
                 });
             } catch (SQLException exception) {
                 mainHandler.post(() -> {
-                    if (binding == currentBinding && version == queryVersion) {
+                    if (version == queryVersion) {
                         showQueryError();
                     }
                 });
@@ -225,12 +244,11 @@ public class LedgerFragment extends Fragment {
         }
         adapter.submitList(entries);
         if (entries.isEmpty()) {
-            binding.emptyState.setText(selectedDate == null && selectedCategory == null
-                    ? R.string.empty_ledger : R.string.empty_filtered_ledger);
-            showEmptyState();
+            showQueryStatus(selectedDate == null && selectedCategory == null
+                    ? R.string.empty_ledger : R.string.empty_filtered_ledger, false);
         } else {
             binding.ledgerList.setVisibility(View.VISIBLE);
-            binding.emptyState.setVisibility(View.GONE);
+            binding.ledgerStatusPanel.setVisibility(View.GONE);
         }
     }
 
@@ -242,18 +260,22 @@ public class LedgerFragment extends Fragment {
                 LedgerDisplay.currency(requireContext(), summary.getExpenseCents())));
     }
 
-    private void showEmptyState() {
+    private void showQueryStatus(int message, boolean canRetry) {
         binding.ledgerList.setVisibility(View.GONE);
-        binding.emptyState.setVisibility(View.VISIBLE);
+        binding.emptyState.setText(message);
+        binding.ledgerRetryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        binding.ledgerStatusPanel.setVisibility(View.VISIBLE);
     }
 
     private void showQueryError() {
-        String unavailable = getString(R.string.ledger_amount_unavailable);
-        binding.balanceAmount.setText(unavailable);
-        binding.incomeAmount.setText(getString(R.string.ledger_income_amount, unavailable));
-        binding.expenseAmount.setText(getString(R.string.ledger_expense_amount, unavailable));
-        binding.emptyState.setText(R.string.ledger_load_error);
-        showEmptyState();
+        showUnavailableAmounts();
+        showQueryStatus(R.string.ledger_load_error, true);
+    }
+
+    private void showUnavailableAmounts() {
+        binding.balanceAmount.setText(R.string.ledger_amount_unavailable);
+        binding.incomeAmount.setText(R.string.ledger_income_unavailable);
+        binding.expenseAmount.setText(R.string.ledger_expense_unavailable);
     }
 
     private void changeMonth(int offset) {

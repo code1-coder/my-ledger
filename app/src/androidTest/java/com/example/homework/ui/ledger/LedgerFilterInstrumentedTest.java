@@ -35,11 +35,48 @@ import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class LedgerFilterInstrumentedTest {
+
+    @Test
+    public void ledgerAndReportDistinguishQueryFailureAndRecoverOnRetry() {
+        Context context = ApplicationProvider.getApplicationContext();
+        SqliteLedgerRepository repository = new SqliteLedgerRepository(context);
+        long firstId = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                Long.MAX_VALUE, "food", "2040-04-12", "恢复测试流水"));
+        long secondId = 0;
+        try {
+            secondId = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
+                    1, "transport", "2040-04-12", null));
+            try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                selectDate(2040, 4, 12);
+                awaitVisibleText(R.id.empty_state, context.getString(R.string.ledger_load_error));
+                onView(withId(R.id.balance_amount)).check(matches(withText(R.string.ledger_amount_unavailable)));
+                onView(withId(R.id.ledger_list)).check(matches(not(isDisplayed())));
+
+                onView(withId(R.id.open_report_button)).perform(click());
+                awaitVisibleText(R.id.report_status, context.getString(R.string.report_load_error));
+                onView(withId(R.id.report_content)).check(matches(not(isDisplayed())));
+                repository.deleteEntry(secondId);
+                onView(withId(R.id.report_retry_button)).perform(click());
+                assertReport("2040-04", "¥-92233720368547758.07", "¥0.00", "¥92233720368547758.07");
+
+                onView(withId(R.id.report_back_button)).perform(click());
+                awaitLedgerFocus(scenario);
+                onView(withId(R.id.ledger_retry_button)).perform(click());
+                awaitLedger(scenario, "¥-92233720368547758.07", firstId);
+                onView(withId(R.id.ledger_list)).check(matches(isDisplayed()));
+            }
+        } finally {
+            repository.deleteEntry(firstId);
+            repository.deleteEntry(secondId);
+            repository.close();
+        }
+    }
 
     @Test
     public void opensWholeMonthReportFromFilteredLedgerAndRefreshesAfterDeletion() {
@@ -70,6 +107,7 @@ public class LedgerFilterInstrumentedTest {
                 assertReport("2036-07", "¥0.00", "¥0.00", "¥0.00");
                 onView(withId(R.id.report_no_expenses)).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withId(R.id.report_back_button)).perform(scrollTo(), click());
+                awaitLedgerFocus(scenario);
                 awaitLedger(scenario, "¥2197.00", ids[1]);
 
                 onView(withText("月报午餐")).perform(click());
@@ -121,6 +159,7 @@ public class LedgerFilterInstrumentedTest {
                 onView(withId(R.id.add_entry_button)).perform(click());
                 onView(withId(R.id.date_input)).check(matches(withText("2032-02-29")));
                 pressBack();
+                awaitLedgerFocus(scenario);
 
                 onView(withId(R.id.clear_date_filter_button)).perform(click());
                 onView(withId(R.id.food_category_chip)).check(matches(isChecked()));
@@ -207,6 +246,19 @@ public class LedgerFilterInstrumentedTest {
                 assertTrue(getDescription(), field.isShown() && expected.contentEquals(field.getText()));
             }
         });
+    }
+
+    private static void awaitLedgerFocus(ActivityScenario<MainActivity> scenario) {
+        AtomicBoolean hasFocus = new AtomicBoolean();
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            scenario.onActivity(activity -> hasFocus.set(activity.hasWindowFocus()));
+            if (hasFocus.get()) {
+                return;
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < deadline);
+        assertTrue("首页应重新获得窗口焦点", hasFocus.get());
     }
 
     private static void awaitLedger(ActivityScenario<MainActivity> scenario, String balance, long... ids) {

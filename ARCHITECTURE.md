@@ -31,11 +31,11 @@
 
 ## 数据约定
 
-SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。按日期建立索引。
+SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。数据库版本 2 增加类别与日期复合索引，用于类别等值加日期范围的查询。新建库建立两个索引，版本 1 升级保留流水。升级 SQL 与版本号由 `SQLiteOpenHelper` 在同一事务中提交，任一步失败时回滚。
 
 新增与编辑共用 `EntryFormActivity`。显式 Intent 在新增时传入可选日期，在编辑时只传流水 ID。`EntryFormViewModel` 在后台通过 `LedgerRepository` 回查、保存或删除流水，并在配置变更时保留任务结果。表单区分操作成功与记录已不存在，并通过 Activity Result 回传操作类型及流水 ID。
 
-编辑、删除或记录失效后，`LedgerFragment` 保留当前月份、日期和类别，重查列表并用 DiffUtil 更新。查询失败时显示错误提示和不可用金额。
+编辑、删除或记录失效后，`LedgerFragment` 保留当前月份、日期和类别，重查列表并用 DiffUtil 更新。查询失败时显示错误提示和不可用金额，可重新加载当前条件。新增结果回查失败时保留待定位的流水 ID，重试或视图重建后用这个 ID 继续回查。
 
 `LedgerFilter` 包含必需的月份和可选的日期、类别。仓库用月初（含）到下月月初（不含）限定范围，再以 AND 追加日期和类别等值条件。条件值通过 `selectionArgs` 绑定。首页独立调用 `getMonthlySummary(month)` 查询所选整月的收入、支出与结余。
 
@@ -49,5 +49,4 @@ SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型�
 
 ## 后续实施顺序
 
-1. 补足生命周期、错误恢复和迁移验收。
-2. 完成端到端设备验证。
+下一阶段完成端到端设备验证，覆盖小屏、放大字体和夜间主题。

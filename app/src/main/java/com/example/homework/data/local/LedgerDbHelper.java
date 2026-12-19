@@ -2,15 +2,16 @@ package com.example.homework.data.local;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import com.example.homework.data.local.LedgerContract.Entry;
 
-/** 初始化本地 SQLite 表结构；后续数据层仓库应通过此类获取数据库并执行查询与写入。 */
+/** 管理流水仓库使用的 SQLite 表结构和版本迁移。 */
 public class LedgerDbHelper extends SQLiteOpenHelper {
 
     static final String DATABASE_NAME = "personal_ledger.db";
-    static final int DATABASE_VERSION = 1;
+    static final int DATABASE_VERSION = 2;
 
     private static final String SQL_CREATE_ENTRIES =
             "CREATE TABLE IF NOT EXISTS " + Entry.TABLE_NAME + " ("
@@ -27,6 +28,10 @@ public class LedgerDbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE_DATE_INDEX =
             "CREATE INDEX IF NOT EXISTS index_ledger_entries_entry_date ON "
                     + Entry.TABLE_NAME + " (" + Entry.COLUMN_ENTRY_DATE + ")";
+    private static final String SQL_CREATE_CATEGORY_DATE_INDEX =
+            "CREATE INDEX IF NOT EXISTS index_ledger_entries_category_date ON "
+                    + Entry.TABLE_NAME + " (" + Entry.COLUMN_CATEGORY + ", "
+                    + Entry.COLUMN_ENTRY_DATE + ")";
 
     public LedgerDbHelper(Context context) {
         this(context, DATABASE_NAME, DATABASE_VERSION);
@@ -39,21 +44,21 @@ public class LedgerDbHelper extends SQLiteOpenHelper {
     @Override
     public void onCreate(SQLiteDatabase database) {
         database.execSQL(SQL_CREATE_ENTRIES);
-        database.execSQL(SQL_CREATE_DATE_INDEX);
+        createIndexes(database);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase database, int oldVersion, int newVersion) {
-        database.beginTransaction();
-        try {
-            // 版本 1 只负责固定流水表和日期索引，迁移过程不会删除已有记录。
-            if (oldVersion < 1) {
-                database.execSQL(SQL_CREATE_ENTRIES);
-                database.execSQL(SQL_CREATE_DATE_INDEX);
-            }
-            database.setTransactionSuccessful();
-        } finally {
-            database.endTransaction();
+        // SQLiteOpenHelper 将升级 SQL 与 user_version 更新放在同一事务中。
+        if (oldVersion == 1 && newVersion == 2) {
+            createIndexes(database);
+            return;
         }
+        throw new SQLiteException("不支持的流水数据库升级：" + oldVersion + " → " + newVersion);
+    }
+
+    private static void createIndexes(SQLiteDatabase database) {
+        database.execSQL(SQL_CREATE_DATE_INDEX);
+        database.execSQL(SQL_CREATE_CATEGORY_DATE_INDEX);
     }
 }

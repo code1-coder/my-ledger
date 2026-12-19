@@ -1,6 +1,7 @@
 package com.example.homework.ui.entry;
 
 import android.app.DatePickerDialog;
+import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -41,10 +42,12 @@ public class EntryFormActivity extends AppCompatActivity {
     private static final String STATE_AMOUNT = "entry_amount";
     private static final String STATE_NOTE = "entry_note";
     private static final String STATE_READY = "entry_ready";
+    private static final String STATE_ENTRY_ID = "entry_id";
     private static final String DATE_FORMAT = "yyyy-MM-dd";
 
     private ActivityEntryFormBinding binding;
     private EntryFormViewModel viewModel;
+    private Dialog activeDialog;
     private final OnBackPressedCallback blockBackDuringWrite = new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
@@ -63,7 +66,9 @@ public class EntryFormActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityEntryFormBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        editingEntryId = getIntent().getLongExtra(EXTRA_ENTRY_ID, 0);
+        long requestedId = getIntent().getLongExtra(EXTRA_ENTRY_ID, 0);
+        editingEntryId = savedInstanceState == null ? requestedId
+                : savedInstanceState.getLong(STATE_ENTRY_ID, requestedId);
         if (getIntent().hasExtra(EXTRA_ENTRY_ID) && editingEntryId <= 0) {
             finishWithOperation(OPERATION_MISSING, editingEntryId);
             return;
@@ -93,6 +98,7 @@ public class EntryFormActivity extends AppCompatActivity {
         });
         binding.saveEntryButton.setOnClickListener(view -> saveEntry());
         binding.deleteEntryButton.setOnClickListener(view -> confirmDelete());
+        binding.entryRetryButton.setOnClickListener(view -> viewModel.load(editingEntryId));
         renderTypeSelection();
         renderCategories(selectedCategory);
         if (editingEntryId > 0) {
@@ -106,6 +112,7 @@ public class EntryFormActivity extends AppCompatActivity {
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putLong(STATE_ENTRY_ID, editingEntryId);
         outState.putString(STATE_TYPE, selectedType.name());
         outState.putString(STATE_CATEGORY, selectedCategory);
         outState.putString(STATE_DATE, selectedDate);
@@ -113,6 +120,16 @@ public class EntryFormActivity extends AppCompatActivity {
         outState.putString(STATE_NOTE, binding.noteInput.getText().toString());
         outState.putBoolean(STATE_READY, formReady);
         super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (activeDialog != null) {
+            activeDialog.dismiss();
+            activeDialog = null;
+        }
+        binding = null;
+        super.onDestroy();
     }
 
     private void renderTypeSelection() {
@@ -176,7 +193,7 @@ public class EntryFormActivity extends AppCompatActivity {
         if (parsedDate != null) {
             calendar.setTime(parsedDate);
         }
-        DatePickerDialog dialog = new DatePickerDialog(this,
+        activeDialog = new DatePickerDialog(this,
                 (picker, year, month, dayOfMonth) -> {
                     Calendar selected = Calendar.getInstance();
                     selected.set(year, month, dayOfMonth);
@@ -186,7 +203,7 @@ public class EntryFormActivity extends AppCompatActivity {
                     binding.dateInputLayout.setError(null);
                 }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH));
-        dialog.show();
+        activeDialog.show();
     }
 
     private void saveEntry() {
@@ -235,6 +252,8 @@ public class EntryFormActivity extends AppCompatActivity {
                 || state.status == EntryFormViewModel.Status.DELETING);
         binding.entryFormProgress.setVisibility(state.status == EntryFormViewModel.Status.LOADING
                 || blockBackDuringWrite.isEnabled() ? View.VISIBLE : View.GONE);
+        binding.entryFormError.setVisibility(View.GONE);
+        binding.entryRetryButton.setVisibility(View.GONE);
         switch (state.status) {
             case LOADING:
             case SAVING:
@@ -251,11 +270,14 @@ public class EntryFormActivity extends AppCompatActivity {
                 setFormEnabled(true);
                 int message = OPERATION_DELETED.equals(state.operation) ? R.string.delete_error
                         : editingEntryId > 0 ? R.string.entry_update_error : R.string.entry_save_error;
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                binding.entryFormError.setText(message);
+                binding.entryFormError.setVisibility(View.VISIBLE);
                 break;
             case LOAD_FAILED:
-                Toast.makeText(this, R.string.entry_load_error, Toast.LENGTH_LONG).show();
-                finish();
+                setFormEnabled(false);
+                binding.entryFormError.setText(R.string.entry_load_error);
+                binding.entryFormError.setVisibility(View.VISIBLE);
+                binding.entryRetryButton.setVisibility(View.VISIBLE);
                 break;
             case FINISHED:
                 finishWithOperation(state.operation, state.entryId);
@@ -293,12 +315,13 @@ public class EntryFormActivity extends AppCompatActivity {
         if (editingEntryId <= 0 || !binding.deleteEntryButton.isEnabled()) {
             return;
         }
-        new MaterialAlertDialogBuilder(this)
+        activeDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.confirm_delete_title)
                 .setMessage(R.string.confirm_delete_message)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.delete_entry, (dialog, which) -> viewModel.delete(editingEntryId))
-                .show();
+                .create();
+        activeDialog.show();
     }
 
     private void finishWithOperation(String operation, long entryId) {

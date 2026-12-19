@@ -51,7 +51,8 @@ public final class EntryFormViewModel extends AndroidViewModel {
     }
 
     void load(long entryId) {
-        if (state.getValue().status != Status.IDLE) {
+        Status status = state.getValue().status;
+        if (status != Status.IDLE && status != Status.LOAD_FAILED) {
             return;
         }
         state.setValue(new State(Status.LOADING, null, null, entryId));
@@ -69,6 +70,9 @@ public final class EntryFormViewModel extends AndroidViewModel {
 
     void save(LedgerEntry entry) {
         boolean editing = entry.getId() > 0;
+        if (!canWrite(editing)) {
+            return;
+        }
         String operation = editing ? EntryFormActivity.OPERATION_UPDATED : EntryFormActivity.OPERATION_CREATED;
         state.setValue(new State(Status.SAVING, null, operation, entry.getId()));
         executor.execute(() -> {
@@ -86,6 +90,9 @@ public final class EntryFormViewModel extends AndroidViewModel {
     }
 
     void delete(long entryId) {
+        if (!canWrite(true)) {
+            return;
+        }
         String operation = EntryFormActivity.OPERATION_DELETED;
         state.setValue(new State(Status.DELETING, null, operation, entryId));
         executor.execute(() -> {
@@ -97,6 +104,11 @@ public final class EntryFormViewModel extends AndroidViewModel {
                 state.postValue(new State(Status.WRITE_FAILED, null, operation, entryId));
             }
         });
+    }
+
+    private boolean canWrite(boolean editing) {
+        Status status = state.getValue().status;
+        return status == Status.WRITE_FAILED || (editing ? status == Status.READY : status == Status.IDLE);
     }
 
     @Override

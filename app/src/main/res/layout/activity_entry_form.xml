@@ -27,6 +27,25 @@
             android:indeterminate="true"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/entry_form_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorError"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/entry_retry_button"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/ledger_retry"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/type_toggle_group"
             android:layout_width="match_parent"
@@ -43,6 +62,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:minHeight="48dp"
+                android:saveEnabled="false"
                 android:text="@string/expense_type" />
 
             <com.google.android.material.button.MaterialButton
@@ -52,6 +72,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:minHeight="48dp"
+                android:saveEnabled="false"
                 android:text="@string/income_type" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
