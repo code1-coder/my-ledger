@@ -1,6 +1,6 @@
-# 项目骨架
+# 项目架构
 
-项目以 Java、XML 和本地 SQLite 为基础，先使用 Android Framework 和现有依赖。页面层只负责展示和转发交互，数据层通过仓库接口访问。首个可交付方向为流水优先。
+项目使用 Java、XML、View Binding 和本地 SQLite，首页采用流水优先布局。页面层负责展示和处理交互，通过仓库接口读取和修改数据。
 
 ## 分层结构
 
@@ -21,7 +21,10 @@
 | `domain/ledger` | 查询筛选与存储接口 |
 | `data/local` | SQLite 表定义和数据库版本 |
 | `model` | 跨页面和数据层共用的类型 |
-| `res/layout/fragment_ledger.xml` | 结余、筛选、流水列表和空状态 |
+| `res/layout/fragment_ledger.xml` | 首页 RecyclerView |
+| `res/layout/header_ledger.xml` | 首页标题、记账入口和月份导航 |
+| `res/layout/summary_ledger.xml` | 月度摘要及月报入口 |
+| `res/layout/filters_ledger.xml` | 日期、类别筛选和查询状态 |
 | `res/layout/item_ledger_entry.xml` | 单条流水外观 |
 | `res/values/strings.xml` | 首页标题、摘要、筛选和空状态文案 |
 | `res/values/styles.xml` | 首页类别筛选 Chip 的最小触控尺寸 |
@@ -41,12 +44,16 @@ SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型�
 
 `LedgerFragment` 保存月份、日期和类别 ID，重建时恢复选项。月份箭头清除日期并保留类别，选中异月日期会同步月份。类别 Chip 的 tag 使用 SQLite 存储的稳定类别 ID，从「记一笔」进入时通过 `EXTRA_ENTRY_DATE` 预填已选日期。
 
+## 首页滚动
+
+`LedgerFragment` 用 `ConcatAdapter` 将标题与月份导航、月度摘要、筛选及流水行放进同一个 RecyclerView。三个页头区域分别使用 `HeaderLedgerBinding`、`SummaryLedgerBinding` 和 `FiltersLedgerBinding` 绑定，避免放大字体时单个页头过高。页头有独立的负数 ID，流水行保留 SQLite 的正整数 ID，由 `LedgerEntryAdapter` 更新。Fragment 销毁视图时解除列表适配器并清除 Binding 引用。
+
 ## 月报查询与刷新
 
 首页通过显式 Intent 的 `EXTRA_MONTH` 将当前月份传给 `MonthlyReportActivity`。月报每次打开或切换月份都在后台调用 `LedgerRepository.getMonthlyReport(month)`，页面重建后按之前浏览的月份重查。月份切换会略过之前月份的异步结果。
 
 仓库复用首页摘要的月初含、下月月初不含的范围。单次 SQL 将当月收入聚合为一行，并按稳定类别 ID 聚合支出。仓库以分类小计累加得到总支出，再以收入减支出得到结余。分类按小计降序排列，小计相同按类别 ID 排列。共用的金额格式保留两位小数和负号，分类占比以整月支出为分母，零支出时展示空态。
 
-## 后续实施顺序
+## 验收入口
 
-下一阶段完成端到端设备验证，覆盖小屏、放大字体和夜间主题。
+单元测试位于 `app/src/test`。仪器测试位于 `app/src/androidTest`，覆盖 SQLite 迁移与持久化、表单结果回传、日期和类别组合筛选，以及新增、编辑、删除到月报刷新的完整流程。运行方式和答辩数据见 [README.md](README.md)。

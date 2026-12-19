@@ -16,11 +16,15 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.homework.R;
 import com.example.homework.data.local.SqliteLedgerRepository;
+import com.example.homework.databinding.FiltersLedgerBinding;
 import com.example.homework.databinding.FragmentLedgerBinding;
+import com.example.homework.databinding.HeaderLedgerBinding;
+import com.example.homework.databinding.SummaryLedgerBinding;
 import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.domain.ledger.LedgerRepository;
 import com.example.homework.model.LedgerEntry;
@@ -32,6 +36,7 @@ import com.example.homework.ui.report.MonthlyReportActivity;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -47,6 +52,9 @@ public class LedgerFragment extends Fragment {
     private static final String STATE_CREATED_ENTRY_ID = "ledger_created_entry_id";
 
     private FragmentLedgerBinding binding;
+    private HeaderLedgerBinding headerBinding;
+    private SummaryLedgerBinding summaryBinding;
+    private FiltersLedgerBinding filtersBinding;
     private LedgerEntryAdapter adapter;
     private SqliteLedgerRepository repository;
     private ExecutorService queryExecutor;
@@ -97,23 +105,33 @@ public class LedgerFragment extends Fragment {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         binding = FragmentLedgerBinding.inflate(inflater, container, false);
+        binding.getRoot().setLayoutManager(new LinearLayoutManager(requireContext()));
+        headerBinding = HeaderLedgerBinding.inflate(inflater, binding.getRoot(), false);
+        summaryBinding = SummaryLedgerBinding.inflate(inflater, binding.getRoot(), false);
+        filtersBinding = FiltersLedgerBinding.inflate(inflater, binding.getRoot(), false);
         repository = new SqliteLedgerRepository(requireContext().getApplicationContext());
         queryExecutor = Executors.newSingleThreadExecutor();
         renderDateFilter();
-        binding.ledgerList.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new LedgerEntryAdapter(this::openEditEntry);
-        binding.ledgerList.setAdapter(adapter);
-        binding.previousMonthButton.setOnClickListener(view -> changeMonth(-1));
-        binding.nextMonthButton.setOnClickListener(view -> changeMonth(1));
-        binding.dateFilterButton.setOnClickListener(view -> showDatePicker());
-        binding.clearDateFilterButton.setOnClickListener(view -> {
+        // 页头和流水共用纵向滚动，流水行仍由 RecyclerView 回收。
+        ConcatAdapter.Config config = new ConcatAdapter.Config.Builder()
+                .setStableIdMode(ConcatAdapter.Config.StableIdMode.SHARED_STABLE_IDS)
+                .build();
+        binding.getRoot().setAdapter(new ConcatAdapter(
+                config, new LedgerHeaderAdapter(
+                        headerBinding.getRoot(), summaryBinding.getRoot(), filtersBinding.getRoot()),
+                adapter));
+        headerBinding.previousMonthButton.setOnClickListener(view -> changeMonth(-1));
+        headerBinding.nextMonthButton.setOnClickListener(view -> changeMonth(1));
+        filtersBinding.dateFilterButton.setOnClickListener(view -> showDatePicker());
+        filtersBinding.clearDateFilterButton.setOnClickListener(view -> {
             selectedDate = null;
             renderDateFilter();
             loadEntries();
         });
-        binding.addEntryButton.setOnClickListener(view -> openAddEntry());
-        binding.ledgerRetryButton.setOnClickListener(view -> reloadCurrentView());
-        binding.openReportButton.setOnClickListener(view -> startActivity(
+        headerBinding.addEntryButton.setOnClickListener(view -> openAddEntry());
+        filtersBinding.ledgerRetryButton.setOnClickListener(view -> reloadCurrentView());
+        summaryBinding.openReportButton.setOnClickListener(view -> startActivity(
                 new Intent(requireContext(), MonthlyReportActivity.class)
                         .putExtra(MonthlyReportActivity.EXTRA_MONTH, currentMonth)));
         return binding.getRoot();
@@ -124,7 +142,7 @@ public class LedgerFragment extends Fragment {
         super.onViewStateRestored(savedInstanceState);
         // 视图恢复检查状态后，再根据保存的类别 ID 初始化筛选。
         checkCategoryChip();
-        binding.categoryFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
+        filtersBinding.categoryFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
             String category = checkedIds.isEmpty() ? null
                     : (String) group.findViewById(checkedIds.get(0)).getTag();
             if (!Objects.equals(selectedCategory, category)) {
@@ -147,7 +165,7 @@ public class LedgerFragment extends Fragment {
     @Override
     public void onDestroyView() {
         queryVersion++;
-        binding.ledgerList.setAdapter(null);
+        binding.getRoot().setAdapter(null);
         if (datePickerDialog != null) {
             datePickerDialog.dismiss();
             datePickerDialog = null;
@@ -157,6 +175,9 @@ public class LedgerFragment extends Fragment {
         queryExecutor = null;
         repository = null;
         adapter = null;
+        headerBinding = null;
+        summaryBinding = null;
+        filtersBinding = null;
         binding = null;
         super.onDestroyView();
     }
@@ -247,24 +268,23 @@ public class LedgerFragment extends Fragment {
             showQueryStatus(selectedDate == null && selectedCategory == null
                     ? R.string.empty_ledger : R.string.empty_filtered_ledger, false);
         } else {
-            binding.ledgerList.setVisibility(View.VISIBLE);
-            binding.ledgerStatusPanel.setVisibility(View.GONE);
+            filtersBinding.ledgerStatusPanel.setVisibility(View.GONE);
         }
     }
 
     private void applySummary(MonthlySummary summary) {
-        binding.balanceAmount.setText(LedgerDisplay.currency(requireContext(), summary.getBalanceCents()));
-        binding.incomeAmount.setText(getString(R.string.ledger_income_amount,
+        summaryBinding.balanceAmount.setText(LedgerDisplay.currency(requireContext(), summary.getBalanceCents()));
+        summaryBinding.incomeAmount.setText(getString(R.string.ledger_income_amount,
                 LedgerDisplay.currency(requireContext(), summary.getIncomeCents())));
-        binding.expenseAmount.setText(getString(R.string.ledger_expense_amount,
+        summaryBinding.expenseAmount.setText(getString(R.string.ledger_expense_amount,
                 LedgerDisplay.currency(requireContext(), summary.getExpenseCents())));
     }
 
     private void showQueryStatus(int message, boolean canRetry) {
-        binding.ledgerList.setVisibility(View.GONE);
-        binding.emptyState.setText(message);
-        binding.ledgerRetryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
-        binding.ledgerStatusPanel.setVisibility(View.VISIBLE);
+        adapter.submitList(Collections.emptyList());
+        filtersBinding.emptyState.setText(message);
+        filtersBinding.ledgerRetryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        filtersBinding.ledgerStatusPanel.setVisibility(View.VISIBLE);
     }
 
     private void showQueryError() {
@@ -273,9 +293,9 @@ public class LedgerFragment extends Fragment {
     }
 
     private void showUnavailableAmounts() {
-        binding.balanceAmount.setText(R.string.ledger_amount_unavailable);
-        binding.incomeAmount.setText(R.string.ledger_income_unavailable);
-        binding.expenseAmount.setText(R.string.ledger_expense_unavailable);
+        summaryBinding.balanceAmount.setText(R.string.ledger_amount_unavailable);
+        summaryBinding.incomeAmount.setText(R.string.ledger_income_unavailable);
+        summaryBinding.expenseAmount.setText(R.string.ledger_expense_unavailable);
     }
 
     private void changeMonth(int offset) {
@@ -303,11 +323,11 @@ public class LedgerFragment extends Fragment {
     }
 
     private void renderDateFilter() {
-        binding.monthLabel.setText(currentMonth);
-        binding.dateFilterButton.setText(selectedDate == null
+        headerBinding.monthLabel.setText(currentMonth);
+        filtersBinding.dateFilterButton.setText(selectedDate == null
                 ? getString(R.string.ledger_date_filter_all)
                 : getString(R.string.ledger_date_filter_selected, selectedDate));
-        binding.clearDateFilterButton.setVisibility(selectedDate == null ? View.GONE : View.VISIBLE);
+        filtersBinding.clearDateFilterButton.setVisibility(selectedDate == null ? View.GONE : View.VISIBLE);
     }
 
     private void openAddEntry() {
@@ -328,10 +348,10 @@ public class LedgerFragment extends Fragment {
     }
 
     private void checkCategoryChip() {
-        for (int index = 0; index < binding.categoryFilters.getChildCount(); index++) {
-            View chip = binding.categoryFilters.getChildAt(index);
+        for (int index = 0; index < filtersBinding.categoryFilters.getChildCount(); index++) {
+            View chip = filtersBinding.categoryFilters.getChildAt(index);
             if (Objects.equals(chip.getTag(), selectedCategory)) {
-                binding.categoryFilters.check(chip.getId());
+                filtersBinding.categoryFilters.check(chip.getId());
                 return;
             }
         }

@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.example.homework.MainActivity;
 import com.example.homework.R;
 import com.example.homework.data.local.SqliteLedgerRepository;
+import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.model.LedgerEntry;
 import com.example.homework.model.TransactionType;
 
@@ -28,7 +29,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
@@ -37,6 +40,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -56,7 +60,7 @@ public class LedgerFilterInstrumentedTest {
                 selectDate(2040, 4, 12);
                 awaitVisibleText(R.id.empty_state, context.getString(R.string.ledger_load_error));
                 onView(withId(R.id.balance_amount)).check(matches(withText(R.string.ledger_amount_unavailable)));
-                onView(withId(R.id.ledger_list)).check(matches(not(isDisplayed())));
+                onView(withId(R.id.amount_label)).check(doesNotExist());
 
                 onView(withId(R.id.open_report_button)).perform(click());
                 awaitVisibleText(R.id.report_status, context.getString(R.string.report_load_error));
@@ -69,7 +73,7 @@ public class LedgerFilterInstrumentedTest {
                 awaitLedgerFocus(scenario);
                 onView(withId(R.id.ledger_retry_button)).perform(click());
                 awaitLedger(scenario, "¥-92233720368547758.07", firstId);
-                onView(withId(R.id.ledger_list)).check(matches(isDisplayed()));
+                onView(withId(R.id.amount_label)).check(matches(isDisplayed()));
             }
         } finally {
             repository.deleteEntry(firstId);
@@ -79,22 +83,40 @@ public class LedgerFilterInstrumentedTest {
     }
 
     @Test
-    public void opensWholeMonthReportFromFilteredLedgerAndRefreshesAfterDeletion() {
+    public void createsEditsAndDeletesEntryAndRefreshesWholeMonthReport() {
         Context context = ApplicationProvider.getApplicationContext();
         SqliteLedgerRepository repository = new SqliteLedgerRepository(context);
         long[] ids = new long[3];
         try {
             ids[0] = repository.insertEntry(new LedgerEntry(0, TransactionType.INCOME,
                     230000, "salary", "2036-06-01", null));
-            ids[1] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
-                    1850, "food", "2036-06-18", "月报午餐"));
             ids[2] = repository.insertEntry(new LedgerEntry(0, TransactionType.EXPENSE,
-                    8450, "transport", "2036-06-30", null));
+                    8450, "transport", "2036-06-18", null));
 
             try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
                 selectDate(2036, 6, 18);
+                onView(withId(R.id.add_entry_button)).perform(click());
+                onView(withId(R.id.date_input)).perform(scrollTo()).check(matches(withText("2036-06-18")));
+                onView(withId(R.id.amount_input)).perform(scrollTo(), replaceText("18.50"));
+                onView(withId(R.id.note_input)).perform(scrollTo(), replaceText("月报午餐"));
+                onView(withId(R.id.save_entry_button)).perform(scrollTo(), click());
+                awaitLedgerFocus(scenario);
+                awaitVisibleText(R.id.balance_amount, "¥2197.00");
+                LedgerFilter lunchFilter = new LedgerFilter("2036-06", "2036-06-18", "food");
+                ids[1] = repository.getEntries(lunchFilter).get(0).getId();
+                assertEquals(1850, repository.getEntry(ids[1]).getAmountCents());
+                awaitLedger(scenario, "¥2197.00", ids[1], ids[2]);
                 onView(withId(R.id.food_category_chip)).perform(click());
                 awaitLedger(scenario, "¥2197.00", ids[1]);
+
+                onView(withText("月报午餐")).perform(click());
+                awaitVisibleText(R.id.amount_input, "18.50");
+                onView(withId(R.id.note_input)).perform(scrollTo(), replaceText("午餐演示"));
+                onView(withId(R.id.save_entry_button)).perform(scrollTo(), click());
+                awaitLedgerFocus(scenario);
+                awaitLedger(scenario, "¥2197.00", ids[1]);
+                onView(withText("午餐演示")).check(matches(isDisplayed()));
+                assertEquals("午餐演示", repository.getEntry(ids[1]).getNote());
 
                 onView(withId(R.id.open_report_button)).perform(click());
                 assertReport("2036-06", "¥2197.00", "¥2300.00", "¥103.00");
@@ -110,8 +132,11 @@ public class LedgerFilterInstrumentedTest {
                 awaitLedgerFocus(scenario);
                 awaitLedger(scenario, "¥2197.00", ids[1]);
 
-                onView(withText("月报午餐")).perform(click());
+                onView(withText("午餐演示")).perform(click());
                 awaitVisibleText(R.id.amount_input, "18.50");
+                onView(withId(R.id.delete_entry_button)).perform(scrollTo(), click());
+                onView(withId(android.R.id.button2)).perform(click());
+                assertEquals(1850, repository.getEntry(ids[1]).getAmountCents());
                 onView(withId(R.id.delete_entry_button)).perform(scrollTo(), click());
                 onView(withId(android.R.id.button1)).perform(click());
                 awaitLedger(scenario, "¥2215.50");
@@ -269,13 +294,24 @@ public class LedgerFilterInstrumentedTest {
                 RecyclerView list = activity.findViewById(R.id.ledger_list);
                 TextView amount = activity.findViewById(R.id.balance_amount);
                 RecyclerView.Adapter<?> adapter = list == null ? null : list.getAdapter();
+                View statusPanel = activity.findViewById(R.id.ledger_status_panel);
                 matches.set(false);
-                if (adapter == null || adapter.getItemCount() != ids.length
-                        || !balance.contentEquals(amount.getText())) {
+                // 页头使用负数稳定 ID，流水使用 SQLite 自增正数 ID。
+                int headerCount = 0;
+                if (adapter != null) {
+                    while (headerCount < adapter.getItemCount()
+                            && adapter.getItemId(headerCount) < 0) {
+                        headerCount++;
+                    }
+                }
+                if (adapter == null || adapter.getItemCount() != ids.length + headerCount
+                        || headerCount != 3
+                        || amount == null || !balance.contentEquals(amount.getText())
+                        || statusPanel == null || (ids.length > 0 && statusPanel.isShown())) {
                     return;
                 }
                 for (int index = 0; index < ids.length; index++) {
-                    if (adapter.getItemId(index) != ids[index]) {
+                    if (adapter.getItemId(index + headerCount) != ids[index]) {
                         return;
                     }
                 }
