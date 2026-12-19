@@ -53,7 +53,8 @@ public class LedgerEntryAdapter
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
         LedgerEntry entry = entries.get(position);
         holder.binding.dateLabel.setText(entry.getEntryDate());
-        holder.binding.categoryLabel.setText(entry.getCategory());
+        holder.binding.categoryLabel.setText(categoryName(
+                entry.getCategory(), holder.binding.getRoot().getContext()));
         holder.binding.noteLabel.setText(entry.getNote() == null || entry.getNote().trim().isEmpty()
                 ? "" : entry.getNote());
         holder.binding.amountLabel.setText(formatAmount(entry));
@@ -77,6 +78,29 @@ public class LedgerEntryAdapter
         return String.format(Locale.US, "%s¥%d.%02d", sign, yuan, cents);
     }
 
+    private static String categoryName(String categoryId, android.content.Context context) {
+        switch (categoryId) {
+            case "food":
+                return context.getString(com.example.homework.R.string.category_food);
+            case "transport":
+                return context.getString(com.example.homework.R.string.category_transport);
+            case "learning":
+                return context.getString(com.example.homework.R.string.category_learning);
+            case "shopping":
+                return context.getString(com.example.homework.R.string.category_shopping);
+            case "daily":
+                return context.getString(com.example.homework.R.string.category_daily);
+            case "salary":
+                return context.getString(com.example.homework.R.string.category_salary);
+            case "bonus":
+                return context.getString(com.example.homework.R.string.category_bonus);
+            case "other":
+                return context.getString(com.example.homework.R.string.category_other);
+            default:
+                return categoryId;
+        }
+    }
+
     public static final class EntryViewHolder extends RecyclerView.ViewHolder {
 
         private final ItemLedgerEntryBinding binding;
@@ -85,6 +109,7 @@ public class LedgerEntryAdapter
             super(binding.getRoot());
             this.binding = binding;
         }
+
     }
 
     private static final class EntryDiffCallback extends DiffUtil.Callback {

@@ -25,14 +25,14 @@
 | `res/layout/item_ledger_entry.xml` | 单条流水外观 |
 | `res/values/strings.xml` | 首页标题、摘要、筛选和空状态文案 |
 | `res/values/styles.xml` | 首页类别筛选 Chip 的最小触控尺寸 |
-| `res/layout/activity_entry_form.xml` | 表单页面入口 |
+| `res/layout/activity_entry_form.xml` | 新增流水表单，View Binding 生成控件访问类 |
 | `res/layout/activity_monthly_report.xml` | 月报页面入口 |
 
 ## 数据约定
 
 SQLite 表为 `ledger_entries`。主键 `_id` 使用 INTEGER，自增。类型取 `income` 或 `expense`。金额存为正整数分，收入和支出由类型区分。类别与类型对应。日期按 `YYYY-MM-DD` 存储，备注可空。按日期建立索引。
 
-页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成静态信息层级、当月流水查询、月份切换、类别筛选、稳定 ID 的 DiffUtil 列表更新、独立滚动区域和空状态入口。数据库已固定 `ledger_entries` 表的 type/amount CHECK 约束和 entry_date 索引，并提供不会删除既有数据的版本升级入口。SqliteLedgerRepository 已完成流水查询、详情查询、按 ID 增改删和按月收入/支出聚合，金额始终以整数分映射。表单与月报 Activity 仍处于后续阶段。
+页面采用 Android View Binding，通过生成的 Binding 类获取视图。流水首页已完成当月流水查询、月份切换、类别筛选、稳定 ID 的 DiffUtil 列表更新和空状态。新增表单经显式 Intent 接收可选日期，使用 DatePicker、收支类型对应的受控类别、金额和备注校验，通过 SqliteLedgerRepository 写入。写入成功后通过 Activity Result 返回操作类型和新记录 ID，首页重查当前列表并定位到该记录所属月份。SQLite 金额始终以整数分映射。编辑删除、月报及日期筛选仍待后续阶段实现。
 
 ## 建议后续实施顺序
 

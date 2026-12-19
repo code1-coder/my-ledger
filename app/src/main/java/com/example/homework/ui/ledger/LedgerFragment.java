@@ -3,6 +3,7 @@ package com.example.homework.ui.ledger;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +11,8 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -17,6 +20,7 @@ import com.example.homework.data.local.SqliteLedgerRepository;
 import com.example.homework.databinding.FragmentLedgerBinding;
 import com.example.homework.domain.ledger.LedgerFilter;
 import com.example.homework.model.LedgerEntry;
+import com.example.homework.ui.entry.EntryFormActivity;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -36,8 +40,25 @@ public class LedgerFragment extends Fragment {
     private SqliteLedgerRepository repository;
     private ExecutorService queryExecutor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private ActivityResultLauncher<Intent> addEntryLauncher;
     private String currentMonth;
     private String selectedCategory;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        addEntryLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(), result -> {
+                    if (result.getResultCode() == android.app.Activity.RESULT_OK
+                            && result.getData() != null
+                            && EntryFormActivity.OPERATION_CREATED.equals(result.getData()
+                                    .getStringExtra(EntryFormActivity.EXTRA_OPERATION))) {
+                        long entryId = result.getData().getLongExtra(
+                                EntryFormActivity.EXTRA_ENTRY_ID, 0);
+                        refreshAfterCreate(entryId);
+                    }
+                });
+    }
 
     @Nullable
     @Override
@@ -65,6 +86,7 @@ public class LedgerFragment extends Fragment {
         });
         binding.previousMonthButton.setOnClickListener(view -> changeMonth(-1));
         binding.nextMonthButton.setOnClickListener(view -> changeMonth(1));
+        binding.addEntryButton.setOnClickListener(view -> openAddEntry());
         loadEntries();
         return binding.getRoot();
     }
@@ -107,6 +129,32 @@ public class LedgerFragment extends Fragment {
         });
     }
 
+    private void refreshAfterCreate(long entryId) {
+        if (queryExecutor == null || repository == null) {
+            return;
+        }
+        queryExecutor.execute(() -> {
+            try {
+                LedgerEntry entry = repository.getEntry(entryId);
+                String entryMonth = entry == null ? null : entry.getEntryDate().substring(0, 7);
+                mainHandler.post(() -> {
+                    if (binding == null) {
+                        return;
+                    }
+                    if (entryMonth != null && !entryMonth.equals(currentMonth)) {
+                        currentMonth = entryMonth;
+                        binding.monthLabel.setText(currentMonth);
+                    }
+                    selectedCategory = null;
+                    checkCategoryChip();
+                    loadEntries();
+                });
+            } catch (RuntimeException exception) {
+                mainHandler.post(this::showQueryError);
+            }
+        });
+    }
+
     private void applyEntries(List<LedgerEntry> entries) {
         if (binding == null || adapter == null) {
             return;
@@ -141,6 +189,17 @@ public class LedgerFragment extends Fragment {
         currentMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(calendar.getTime());
         binding.monthLabel.setText(currentMonth);
         loadEntries();
+    }
+
+    private void openAddEntry() {
+        Intent intent = new Intent(requireContext(), EntryFormActivity.class);
+        intent.putExtra(EntryFormActivity.EXTRA_ENTRY_DATE, today());
+        addEntryLauncher.launch(intent);
+    }
+
+    private static String today() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                .format(Calendar.getInstance().getTime());
     }
 
     private static String currentMonth(Bundle savedInstanceState) {

@@ -50,8 +50,9 @@ app/src/main/res/layout/
 - 已完成 SQLite Schema 阶段：固定流水表约束、日期索引和数据保留型升级入口，并添加数据库仪器测试。
 - 已完成 SQLite 仓库阶段：新增 SqliteLedgerRepository，支持流水列表、详情、月度汇总及按 ID 增改删，并添加仓库仪器测试。
 - 已完成当月列表阶段：LedgerFragment 使用后台线程按月份和类别查询流水，RecyclerView 通过稳定 ID 与 DiffUtil 更新，支持月份切换、类别筛选、空态和查询错误提示。
+- 已完成新增表单阶段：支持收支类型、金额转分、按类型切换固定类别、日期选择、备注校验、SQLite 新增和 Activity Result 回传记录 ID；首页在返回后刷新并定位到新记录月份。
 - 启用 View Binding 并添加 RecyclerView 依赖。
 
 ## 尚未实现
 
-新增表单交互、编辑删除页面、Intent 参数和结果、日期筛选、分类汇总及完整生命周期错误处理仍未实现。
+编辑删除页面、Intent 编辑参数、日期筛选、分类汇总及完整生命周期错误处理仍未实现。金额和日期校验已有本地单元测试源码，受当前 Gradle JUnit 依赖解析失败影响尚未运行。
