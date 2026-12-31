@@ -1,0 +1,14 @@
+<resources>
+    <style name="Widget.Homework.FilterChip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:minWidth">48dp</item>
+    </style>
+
+    <style name="Widget.Homework.EntryTypeButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textColor">@color/entry_type_text</item>
+        <item name="strokeColor">@color/entry_type_background</item>
+        <item name="backgroundTint">@color/entry_type_background</item>
+    </style>
+</resources>
